@@ -701,6 +701,14 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink)}
 .aci-footer{text-align:center;margin-top:16px;font-size:8.5px;color:rgba(240,232,216,0.4);letter-spacing:.1em}
 #tea-root,#tea-root *{box-sizing:border-box;}
 #tea-root{height:100%;background:transparent;overflow-y:auto;-webkit-overflow-scrolling:touch;font-family:'DM Sans',sans-serif;color:#fff;}
+/* Tea Lab responsive (escritorio) */
+.tl-root{max-width:430px}
+.tl-lib-grid{grid-template-columns:1fr 1fr}
+@media(min-width:860px){
+  .tl-root{max-width:1040px}
+  .tl-lib-grid{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+  .tl-blend-list{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}
+}
 #tea-root select option{background:#0d1410;color:#fff;}
 #tea-root textarea{min-height:56px;resize:vertical;}
 #tea-root input[type=range]{accent-color:#86c9a1;height:4px;cursor:pointer;}
@@ -4887,7 +4895,7 @@ function TeaLab() {
   var filtBlends = blends.filter(function(b){return (!favOnly||b.favorites)&&b.name.toLowerCase().indexOf(search.toLowerCase())!==-1;});
   var CNT = {library:ings.length,blends:blends.length,journal:journal.length,history:history.length};
 
-  return h("div",{style:{maxWidth:430,margin:"0 auto",minHeight:"100vh",background:"transparent",color:"#fff",fontFamily:"DM Sans,sans-serif",position:"relative",overflowX:"hidden"}},
+  return h("div",{className:"tl-root",style:{margin:"0 auto",minHeight:"100vh",background:"transparent",color:"#fff",fontFamily:"DM Sans,sans-serif",position:"relative",overflowX:"hidden"}},
 
     h("header",{style:{position:"sticky",top:0,zIndex:50,background:"rgba(10,13,12,0.96)",backdropFilter:"blur(14px)",borderBottom:"1px solid rgba(255,255,255,0.06)",padding:"0 15px",display:"flex",alignItems:"center",gap:8,height:48}},
       h("span",{style:{fontFamily:"Playfair Display,serif",fontSize:16,fontWeight:700,color:"#86c9a1",flex:1}},"\u2726 Tea Lab"),
@@ -4934,7 +4942,7 @@ function TeaLab() {
         ),
         filtIngs.length===0
           ?h("div",{style:{textAlign:"center",padding:"50px 16px",color:"rgba(255,255,255,0.14)"}},h("div",{style:{fontFamily:"Playfair Display,serif",fontSize:28,marginBottom:8}},"\u2726"),h("div",{style:{fontFamily:"Playfair Display,serif",fontSize:15}},"No ingredients found"))
-          :h("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}},filtIngs.map(function(i){return h(IngCard,{key:i.id,ing:i,waterMl:waterMl,strength:strength,tempUnit:tempUnit,onClick:function(){setDI(i);trackEvent('tea_view',i.name||'Untitled');}});}))
+          :h("div",{className:"tl-lib-grid",style:{display:"grid",gap:8}},filtIngs.map(function(i){return h(IngCard,{key:i.id,ing:i,waterMl:waterMl,strength:strength,tempUnit:tempUnit,onClick:function(){setDI(i);trackEvent('tea_view',i.name||'Untitled');}});}))
       ),
 
       tab==="blends"&&h("div",null,
@@ -4945,7 +4953,7 @@ function TeaLab() {
         ),
         filtBlends.length===0
           ?h("div",{style:{textAlign:"center",padding:"50px 16px",color:"rgba(255,255,255,0.14)"}},h("div",{style:{fontFamily:"Playfair Display,serif",fontSize:28,marginBottom:8}},"\u27f3"),h("div",{style:{fontFamily:"Playfair Display,serif",fontSize:15}},"No blends yet"),h("div",{style:{fontSize:10.5,marginTop:5,color:"rgba(255,255,255,0.2)"}},"Smart ratios and staged extraction built in"))
-          :h("div",{style:{display:"flex",flexDirection:"column",gap:8}},filtBlends.map(function(b){return h(BlendCard,{key:b.id,blend:b,allIngs:ings,onClick:function(){setDB(b);}});}))
+          :h("div",{className:"tl-blend-list",style:{display:"flex",flexDirection:"column",gap:8}},filtBlends.map(function(b){return h(BlendCard,{key:b.id,blend:b,allIngs:ings,onClick:function(){setDB(b);}});}))
       ),
 
       tab==="journal"&&h("div",null,
