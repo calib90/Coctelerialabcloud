@@ -1454,6 +1454,7 @@ async function cloudLoad() {
     const data = JSON.parse(text);
     if (data.status === 'ok' && Array.isArray(data.recipes)) {
       console.log('[Cloud] Loaded', data.count, 'recipes from Drive');
+      window.__cloudTeaLab = data.teaLab || null;
       return data.recipes;
     }
   } catch(e) { console.warn('[Cloud] load failed:', e); }
@@ -1776,13 +1777,20 @@ function showStorageBanner() {
 
   if (allRecipes.length === 0) return;
 
+  let teaCount = 0;
+  try {
+    if (window.__cloudTeaLab && Array.isArray(window.__cloudTeaLab.ingredients)) teaCount = window.__cloudTeaLab.ingredients.length;
+    else { const _tl = localStorage.getItem('tl9_ings'); if (_tl) { const _a = JSON.parse(_tl); if (Array.isArray(_a)) teaCount = _a.length; } }
+  } catch(e) {}
+
   const banner = document.createElement('div');
   banner.id = 'storage-banner';
-  banner.style.cssText = 'position:fixed;top:46px;left:0;right:0;z-index:600;background:var(--bg2);border-bottom:1px solid var(--border2);padding:7px 16px;display:flex;align-items:center;gap:10px;font-family:Outfit,sans-serif;font-size:11px;color:var(--ink3)';
+  banner.style.cssText = 'position:fixed;top:72px;left:0;right:0;z-index:600;background:var(--bg2);border-bottom:1px solid var(--border2);padding:7px 16px;display:flex;align-items:center;gap:10px;font-family:Outfit,sans-serif;font-size:11px;color:var(--ink3)';
   banner.innerHTML = `
     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#1E7D5E" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
     <span style="color:#5DBF99"><strong>${allRecipes.length} recipe${allRecipes.length !== 1 ? 's' : ''}</strong> loaded.</span>
-    <span style="color:var(--ink4)">Saves automatically to this browser.</span>
+    <span style="color:#86c9a1"><strong>${teaCount} Tea Lab ingredient${teaCount !== 1 ? 's' : ''}</strong>.</span>
+    <span style="color:var(--ink4)">Saves automatically.</span>
     <button onclick="openImportExport('export')" style="background:var(--gold4);border:0.5px solid var(--border2);color:var(--gold);font-family:Outfit,sans-serif;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;padding:4px 10px;border-radius:2px;cursor:pointer">Export backup</button>
     <button onclick="document.getElementById('storage-banner').remove();document.querySelector('.recipe-shell').remove()" style="background:none;border:none;color:var(--ink4);cursor:pointer;font-size:16px;margin-left:auto;padding:0 4px">×</button>
   `;
