@@ -1444,6 +1444,7 @@ function setSyncStatus(status) {
   const s = map[status] || map.offline;
   el.textContent = s.t; el.style.color = s.c;
 }
+window.setSyncStatus = setSyncStatus;
 
 async function cloudLoad() {
   if (!CLOUD_ENABLED()) return null;
@@ -4737,6 +4738,31 @@ function BlendCard(props) {
 }
 
 /* ---------- ROOT APP ---------- */
+// ── TEA LAB CLOUD SYNC ────────────────────────────────────────────────
+var TEA_CLOUD_URL    = 'https://script.google.com/macros/s/AKfycbx0hQ6LCB6qVkM7PFfNrZqUvt42nnpS38QzKKiClNWHCX9Lr46jOClUMGd9H27Kfhnp/exec';
+var TEA_CLOUD_SECRET = 'lab-cloud-2026-x7q9-change-me';
+function teaSync(st){ if (window.setSyncStatus) window.setSyncStatus(st); }
+async function teaCloudLoad(){
+  try{
+    var res = await fetch(TEA_CLOUD_URL + '?v=' + Date.now(), {redirect:'follow',cache:'no-store'});
+    var data = await res.json();
+    if (data && data.status === 'ok') return { ok:true, teaLab: data.teaLab || null };
+    return { ok:false };
+  }catch(e){ console.warn('[TeaCloud] load failed:', e); return { ok:false }; }
+}
+async function teaCloudSave(payload){
+  teaSync('saving');
+  try{
+    var res = await fetch(TEA_CLOUD_URL, {method:'POST',redirect:'follow',
+      body: JSON.stringify({ secret:TEA_CLOUD_SECRET, type:'saveTeaLab', teaLab:payload })});
+    var data = await res.json();
+    if (data && data.status === 'ok'){ teaSync('saved'); return true; }
+    teaSync('error');
+    console.warn('[TeaCloud] save not ok:', data && (data.message||data.status));
+    return false;
+  }catch(e){ teaSync('error'); console.warn('[TeaCloud] save failed:', e); return false; }
+}
+
 function TeaLab() {
   var _i=useState(function(){return dbLoad("tl9_ings",SEED);}),ings=_i[0],setIngs=_i[1];
   var _b=useState(function(){return dbLoad("tl9_blds",[]);}),blends=_b[0],setBlends=_b[1];
@@ -4746,6 +4772,38 @@ function TeaLab() {
   useEffect(function(){dbSave("tl9_blds",blends);},[blends]);
   useEffect(function(){dbSave("tl9_jrnl",journal);},[journal]);
   useEffect(function(){dbSave("tl9_hist",history);},[history]);
+
+  // ── Cloud sync: la nube manda; nunca escribe si la nube no respondio ──
+  var _cloudReady = useRef(false);
+  var _hydrating  = useRef(false);
+  var _saveTimer  = useRef(null);
+  useEffect(function(){
+    (async function(){
+      var r = await teaCloudLoad();
+      if (!r.ok){ _cloudReady.current = false; teaSync('offline'); return; }
+      if (r.teaLab && Array.isArray(r.teaLab.ingredients)){
+        _hydrating.current = true;
+        setIngs(r.teaLab.ingredients);
+        setBlends(Array.isArray(r.teaLab.blends)?r.teaLab.blends:[]);
+        setJournal(Array.isArray(r.teaLab.journal)?r.teaLab.journal:[]);
+        setHist(Array.isArray(r.teaLab.history)?r.teaLab.history:[]);
+        _cloudReady.current = true;
+        teaSync('saved');
+        setTimeout(function(){ _hydrating.current = false; }, 0);
+      } else {
+        _cloudReady.current = true;   // nube disponible pero vacia (primera vez)
+        teaSync('saved');
+      }
+    })();
+  },[]);
+  useEffect(function(){
+    if (!_cloudReady.current) return;   // nube no disponible -> solo local, no push
+    if (_hydrating.current) return;     // aplicando datos bajados -> no re-push
+    if (_saveTimer.current) clearTimeout(_saveTimer.current);
+    _saveTimer.current = setTimeout(function(){
+      teaCloudSave({ ingredients:ings, blends:blends, journal:journal, history:history });
+    }, 1200);
+  },[ings,blends,journal,history]);
 
   var _tab=useState("library"),tab=_tab[0],setTab=_tab[1];
   var _sr=useState(""),search=_sr[0],setSearch=_sr[1];
