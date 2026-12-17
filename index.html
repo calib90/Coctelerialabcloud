@@ -4503,6 +4503,8 @@ function IngForm(props) {
 function IngDetail(props) {
   var ingProp=props.ing, waterMl=props.waterMl, str=props.strength, tu=props.tempUnit, mode=props.mode;
   var _i=useState(ingProp), ing=_i[0], setIng=_i[1];
+  var _m=useState(props.mode||"traditional"), vmode=_m[0], setVmode=_m[1];
+  var TL_METHODS=[["traditional","Traditional","#86c9a1"],["cold brew","Cold Brew","#4fc3f7"],["gongfu","Gongfu","#ce93d8"],["concentrate","Concentrate","#f9c97c"],["spirit infusion","Spirit","#ff8a65"]];
   var g = (ing.doseBase*(SR[str]/1.5)*waterMl/100).toFixed(1);
   var toxicKeys = Object.keys(TOXIC).filter(function(k) { return ing.name && ing.name.toLowerCase().indexOf(k) !== -1; });
 
@@ -4516,7 +4518,15 @@ function IngDetail(props) {
         (TOXIC[k].level==="danger"?"\uD83D\uDEAB":"⚠️")+" "+ing.name+": "+TOXIC[k].msg
       );
     }),
-    h(ModePanel, {ing:ing, waterMl:waterMl, strength:str, tempUnit:tu, mode:mode}),
+    h("div",{style:{display:"flex",gap:4,flexWrap:"wrap",marginBottom:10}},
+      TL_METHODS.map(function(m){
+        var active=vmode===m[0];
+        var nr=ing.notRecommended&&ing.notRecommended[m[0]];
+        return h("button",{key:m[0],onClick:function(){setVmode(m[0]);},
+          style:{background:active?"rgba(255,255,255,0.05)":"transparent",border:"1px solid "+(active?m[2]:"rgba(255,255,255,0.1)"),borderRadius:20,padding:"5px 11px",cursor:"pointer",color:active?m[2]:(nr?"rgba(239,108,94,0.55)":"rgba(255,255,255,0.4)"),fontFamily:"DM Mono,monospace",fontSize:8.5,letterSpacing:.6,textTransform:"uppercase",textDecoration:nr?"line-through":"none",transition:"all .15s"}},m[1]);
+      })
+    ),
+    h(ModePanel, {ing:ing, waterMl:waterMl, strength:str, tempUnit:tu, mode:vmode}),
     h(StatRow, {items:[[disp(ing.tempMin,tu)+"-"+disp(ing.tempMax,tu),"Temp"],[ing.timeMin+"-"+ing.timeMax+" min","Steep"],[g+"g","For "+waterMl+"ml"],[ing.cutType,"Form"]]}),
     ing.flavorNotes && h("div",{style:{marginBottom:6,fontSize:11.5,color:"rgba(255,255,255,0.58)",lineHeight:1.5}},
       h("span",{style:{fontSize:7.5,color:"rgba(255,255,255,0.25)",letterSpacing:1.5,fontFamily:"DM Mono,monospace",marginRight:5}},"FLAVORS"), ing.flavorNotes),
