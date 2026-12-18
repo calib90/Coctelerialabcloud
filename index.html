@@ -574,6 +574,9 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink)}
 .stat-card-label{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--ink3);margin-bottom:4px}
 .stat-card-val{font-family:'DM Mono',monospace;font-size:18px;color:var(--ink);font-weight:300}
 .stat-card-sub{font-size:10px;color:var(--ink3);margin-top:2px}
+.abv-box{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border:0.5px solid var(--gold);border-radius:4px;background:rgba(200,169,110,0.08);color:var(--gold);font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1px;text-transform:none}
+.abv-box b{font-weight:500;font-size:11px}
+.recipe-item-abv{color:var(--gold);font-family:'DM Mono',monospace}
 .dup-btn{cursor:pointer}
 
 /* ── MOBILE RESPONSIVE ───────────────────────────────────────────────────── */
@@ -1100,6 +1103,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink)}
           <input class="recipe-title-input serif" id="edit-name" placeholder="Recipe Name…" oninput="debounceSave()"/>
           <div class="recipe-subtitle" id="edit-subtitle">
             <span id="subtitle-cat"></span>
+            <span id="subtitle-abv" class="abv-box" style="display:none"></span>
             <span id="subtitle-ref"></span>
             <span id="subtitle-edited"></span>
           </div>
@@ -1250,6 +1254,10 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink)}
             <div class="meta-field">
               <label>Version</label>
               <input type="text" id="edit-version" placeholder="v1.0" oninput="debounceSave()"/>
+            </div>
+            <div class="meta-field">
+              <label>ABV %</label>
+              <input type="number" id="edit-abv" min="0" max="100" step="0.1" placeholder="e.g. 24" oninput="debounceSave();updateSubtitle()"/>
             </div>
             <div class="meta-field meta-full">
               <label>Description</label>
@@ -1839,6 +1847,7 @@ function renderSidebar() {
         <span>${r.ingredients ? r.ingredients.length : 0} ing.</span>
         <span>·</span>
         <span>${rel}</span>
+        ${(r.abv!=null && r.abv!=="") ? `<span>·</span><span class="recipe-item-abv">${(+r.abv)}% ABV</span>` : ""}
       </div>
       <button class="recipe-item-del" onclick="event.stopPropagation();promptDelete('${r.id}')" title="Delete">×</button>
     </div>`;
@@ -1888,6 +1897,7 @@ function renderEditor() {
   document.getElementById('edit-cat').value = r.category || '';
   document.getElementById('edit-author').value = r.author || '';
   document.getElementById('edit-version').value = r.version || '';
+  document.getElementById('edit-abv').value = (r.abv!=null && r.abv!=='') ? r.abv : '';
   document.getElementById('edit-desc').value = r.description || '';
   document.getElementById('edit-tags').value = r.tags || '';
   document.getElementById('edit-yield-desc').value = r.yieldDesc || '';
@@ -1907,6 +1917,11 @@ function updateSubtitle() {
   const ref = r.referenceIngId ? r.ingredients.find(i => i.id === r.referenceIngId) : null;
   document.getElementById('subtitle-ref').textContent = ref ? `Driver: ${ref.name}` : '';
   document.getElementById('subtitle-edited').textContent = `Edited ${relativeTime(r.updatedAt)}`;
+  var _abvEl = document.getElementById('subtitle-abv');
+  if (_abvEl) {
+    if (r.abv!=null && r.abv!=='') { _abvEl.style.display=''; _abvEl.innerHTML = '<b>'+(+r.abv)+'%</b> ABV'; }
+    else { _abvEl.style.display='none'; _abvEl.innerHTML=''; }
+  }
 }
 
 //
@@ -2172,6 +2187,8 @@ async function saveCurrentRecipe() {
   currentRecipe.category = document.getElementById('edit-cat').value;
   currentRecipe.author = document.getElementById('edit-author').value;
   currentRecipe.version = document.getElementById('edit-version').value;
+  var _abvVal = document.getElementById('edit-abv').value;
+  currentRecipe.abv = (_abvVal===''||_abvVal==null) ? null : parseFloat(_abvVal);
   currentRecipe.description = document.getElementById('edit-desc').value;
   currentRecipe.tags = document.getElementById('edit-tags').value;
   currentRecipe.yieldDesc = document.getElementById('edit-yield-desc').value;
@@ -2194,7 +2211,7 @@ async function newRecipe() {
   const r = {
     id: uid(), name: '', category: '', referenceIngId: null,
     ingredients: [], processNotes: '', technicalNotes: '', flavorNotes: '',
-    author: '', version: 'v1.0', description: '', tags: '', yieldDesc: '',
+    author: '', version: 'v1.0', description: '', tags: '', yieldDesc: '', abv: null,
     createdAt: Date.now(), updatedAt: Date.now()
   };
   allRecipes.unshift(r);
@@ -2905,6 +2922,7 @@ function normalizeImportRecipe(r) {
     flavorNotes: r.flavorNotes || r.flavor_notes || '',
     author: r.author || '',
     version: r.version || 'v1.0',
+    abv: (r.abv!=null && r.abv!=='') ? r.abv : null,
     description: r.description || '',
     tags: r.tags || '',
     yieldDesc: r.yieldDesc || r.yield_desc || '',
