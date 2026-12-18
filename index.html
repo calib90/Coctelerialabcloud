@@ -1859,7 +1859,7 @@ function renderSidebar() {
         <span>${r.ingredients ? r.ingredients.length : 0} ing.</span>
         <span>·</span>
         <span>${rel}</span>
-        ${(()=>{var a=sidebarABV(r);if(a==null)return "";var man=(r.abv!=null&&r.abv!=="");return `<span>·</span><span class="recipe-item-abv">${man?"":"~"}${a.toFixed(0)}% ABV</span>`;})()}
+        ${(()=>{var a=sidebarABV(r);if(a==null)return "";var man=(r.abv!=null&&r.abv!=="");var att=recipeNeedsAttention(r);return `<span>·</span><span class="recipe-item-abv" style="${att?'color:#b98bd9':''}"${att?' title="Una marca no está en tu ABV Inventory"':''}>${man?"":"~"}${a.toFixed(0)}% ABV</span>`;})()}
       </div>
       <button class="recipe-item-del" onclick="event.stopPropagation();promptDelete('${r.id}')" title="Delete">×</button>
     </div>`;
@@ -2119,17 +2119,32 @@ async function loadInvLive(){
     }
   }catch(e){ /* sin conexión al inventario: usa la copia embebida */ }
 }
+var ABV_FLASK = '<span title="Infusi\u00f3n propia \u00b7 ABV heredado del licor base" style="cursor:help;margin-left:3px;display:inline-block;vertical-align:middle"><svg width="11" height="11" viewBox="0 0 24 24" fill="#6fb8c4"><path d="M9 2v6.2L3.6 18c-.9 1.6.2 3.6 2 3.6h12.8c1.8 0 2.9-2 2-3.6L15 8.2V2H9zm2 2h2v4.8l1.3 2.2H9.7L11 8.8V4z"/></svg></span>';
+function abvIsInfusion(n){
+  return n.indexOf('infus')>=0 || n.indexOf('wash')>=0 || n.indexOf('casero')>=0 || n.indexOf('homemade')>=0 || n.indexOf('home made')>=0 || n.indexOf('house')>=0;
+}
 function abvResolve(name, cat){
-  if(!abvIsAlcoholCat(cat)) return {abv:0, warn:false, src:'na'};
+  if(!abvIsAlcoholCat(cat)) return {abv:0, warn:false, inf:false, src:'na'};
   var n=_normAbv(name);
   for(var k in ABV_ALIAS){ if(n.indexOf(k)>=0) n=n.split(k).join(ABV_ALIAS[k]); }
-  if(abvIsGenericOnly(n)) return {abv:abvGeneric(n), warn:false, src:'generic'};
+  var inf=abvIsInfusion(n);
+  if(abvIsGenericOnly(n)) return {abv:abvGeneric(n), warn:false, inf:inf, src:inf?'infusion':'generic'};
   var inv=abvInvLookup(n);
-  if(inv!=null) return {abv:inv, warn:false, src:'inventory'};
-  return {abv:abvGeneric(n), warn:true, src:'fallback'};
+  if(inv!=null) return {abv:inv, warn:false, inf:inf, src:'inventory'};
+  return {abv:abvGeneric(n), warn:!inf, inf:inf, src:inf?'infusion':'fallback'};
+}
+function recipeNeedsAttention(r){
+  if(!r || !abvShowCat(r.category) || !r.ingredients) return false;
+  for(var i=0;i<r.ingredients.length;i++){
+    var ing=r.ingredients[i];
+    if(typeof ing.abv==='number' && !isNaN(ing.abv)) continue;
+    if(!abvIsAlcoholCat(ing.cat)) continue;
+    if(abvResolve(ing.name, ing.cat).warn) return true;
+  }
+  return false;
 }
 function effABVInfo(ing){
-  if(typeof ing.abv==='number' && !isNaN(ing.abv)) return {abv:ing.abv, warn:false, src:'manual'};
+  if(typeof ing.abv==='number' && !isNaN(ing.abv)) return {abv:ing.abv, warn:false, inf:false, src:'manual'};
   return abvResolve(ing.name, ing.cat);
 }
 function effABV(ing){ return effABVInfo(ing).abv; }
@@ -2184,7 +2199,7 @@ function renderIngredients() {
             onchange="updateIng(${idx},'name',this.value)" oninput="updateIng(${idx},'name',this.value)"/>
           <select class="ing-cat-select" onchange="updateIng(${idx},'cat',this.value);renderIngredients();updateSubtitle()"
             style="color:${catColor(ing.cat)};margin-top:1px">${catOpts}</select>
-          ${(abvIsAlcoholCat(ing.cat) && abvShowCat(r.category)) ? `<div style="margin-top:2px;display:flex;align-items:center;gap:4px"><input class="ing-abv-input" type="number" min="0" max="100" step="0.1" value="${effABV(ing)}" title="ABV % (editable)" onchange="updateIng(${idx},'abv',this.value===''?null:(parseFloat(this.value)||0));updateSubtitle()" style="width:50px;background:var(--bg3);border:0.5px solid var(--border);color:var(--gold);font-family:'DM Mono',monospace;font-size:10px;padding:2px 4px;border-radius:2px;outline:none;text-align:right"/><span style="font-size:9px;color:var(--ink4);letter-spacing:1px">% ABV</span>${effABVInfo(ing).warn ? ` <span title="Marca no está en el ABV Inventory — usando genérico" style="color:#e0a53a;font-size:11px;cursor:help">⚠</span>` : ''}</div>` : ''}
+          ${(abvIsAlcoholCat(ing.cat) && abvShowCat(r.category)) ? `<div style="margin-top:2px;display:flex;align-items:center;gap:4px"><input class="ing-abv-input" type="number" min="0" max="100" step="0.1" value="${effABV(ing)}" title="ABV % (editable)" onchange="updateIng(${idx},'abv',this.value===''?null:(parseFloat(this.value)||0));updateSubtitle()" style="width:50px;background:var(--bg3);border:0.5px solid var(--border);color:var(--gold);font-family:'DM Mono',monospace;font-size:10px;padding:2px 4px;border-radius:2px;outline:none;text-align:right"/><span style="font-size:9px;color:var(--ink4);letter-spacing:1px">% ABV</span>${effABVInfo(ing).warn ? ` <span title="Marca no está en el ABV Inventory — usando genérico" style="color:#b98bd9;font-size:11px;cursor:help">⚠</span>` : ''}${effABVInfo(ing).inf ? ` ${ABV_FLASK}` : ''}</div>` : ''}
         </div>
       </div></td>
       <td><div class="ing-cell" style="justify-content:flex-end">
@@ -3412,7 +3427,7 @@ function renderMobIngredients() {
         <input type="text" value="${esc(ing.unit)}"
           style="background:var(--bg3);border:0.5px solid var(--border);color:var(--ink3);font-family:'DM Mono',monospace;font-size:12px;padding:5px 8px;border-radius:var(--radius);outline:none;width:44px"
           onchange="updateIng(${idx},'unit',this.value)" />
-        ${(abvIsAlcoholCat(ing.cat) && abvShowCat(r.category)) ? `<input type="number" min="0" max="100" step="0.1" value="${effABV(ing)}" title="ABV %" onchange="updateIng(${idx},'abv',this.value===''?null:(parseFloat(this.value)||0));updateSubtitle()" style="background:var(--bg3);border:0.5px solid var(--border);color:var(--gold);font-family:'DM Mono',monospace;font-size:12px;padding:5px 6px;border-radius:var(--radius);outline:none;width:54px;text-align:right"/>${effABVInfo(ing).warn ? `<span title="Marca no está en el ABV Inventory" style="color:#e0a53a;font-size:13px;margin-left:4px;cursor:help">⚠</span>` : ''}` : ''}
+        ${(abvIsAlcoholCat(ing.cat) && abvShowCat(r.category)) ? `<input type="number" min="0" max="100" step="0.1" value="${effABV(ing)}" title="ABV %" onchange="updateIng(${idx},'abv',this.value===''?null:(parseFloat(this.value)||0));updateSubtitle()" style="background:var(--bg3);border:0.5px solid var(--border);color:var(--gold);font-family:'DM Mono',monospace;font-size:12px;padding:5px 6px;border-radius:var(--radius);outline:none;width:54px;text-align:right"/>${effABVInfo(ing).warn ? `<span title="Marca no está en el ABV Inventory" style="color:#b98bd9;font-size:13px;margin-left:4px;cursor:help">⚠</span>` : ''}${effABVInfo(ing).inf ? ABV_FLASK : ''}` : ''}
         <span style="flex:1;font-size:11px;color:var(--ink3);font-style:italic">${esc(ing.notes) || ''}</span>
         <button onclick="removeIngredient(${idx})"
           style="background:var(--red-bg);border:0.5px solid var(--red-border);color:#E07060;font-size:11px;padding:5px 10px;border-radius:var(--radius);cursor:pointer;font-family:'Outfit',sans-serif;letter-spacing:1px;text-transform:uppercase">Del</button>
