@@ -1256,8 +1256,19 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink)}
               <input type="text" id="edit-version" placeholder="v1.0" oninput="debounceSave()"/>
             </div>
             <div class="meta-field">
-              <label>ABV %</label>
-              <input type="number" id="edit-abv" min="0" max="100" step="0.1" placeholder="e.g. 24" oninput="debounceSave();updateSubtitle()"/>
+              <label>ABV % (manual · override)</label>
+              <input type="number" id="edit-abv" min="0" max="100" step="0.1" placeholder="auto si lo dejas vacío" oninput="debounceSave();updateSubtitle()"/>
+            </div>
+            <div class="meta-field">
+              <label>Técnica (diluye el ABV)</label>
+              <select id="edit-method" onchange="debounceSave();updateSubtitle()">
+                <option value="">— sin diluir —</option>
+                <option value="stirred">Stirred (removido)</option>
+                <option value="shaken">Shaken (agitado)</option>
+                <option value="build">Build / sobre hielo</option>
+                <option value="blended">Blended / frozen</option>
+                <option value="neat">Neat / embotellado</option>
+              </select>
             </div>
             <div class="meta-field meta-full">
               <label>Description</label>
@@ -1847,7 +1858,7 @@ function renderSidebar() {
         <span>${r.ingredients ? r.ingredients.length : 0} ing.</span>
         <span>·</span>
         <span>${rel}</span>
-        ${(r.abv!=null && r.abv!=="") ? `<span>·</span><span class="recipe-item-abv">${(+r.abv)}% ABV</span>` : ""}
+        ${(()=>{var a=sidebarABV(r);if(a==null)return "";var man=(r.abv!=null&&r.abv!=="");return `<span>·</span><span class="recipe-item-abv">${man?"":"~"}${a.toFixed(0)}% ABV</span>`;})()}
       </div>
       <button class="recipe-item-del" onclick="event.stopPropagation();promptDelete('${r.id}')" title="Delete">×</button>
     </div>`;
@@ -1898,6 +1909,7 @@ function renderEditor() {
   document.getElementById('edit-author').value = r.author || '';
   document.getElementById('edit-version').value = r.version || '';
   document.getElementById('edit-abv').value = (r.abv!=null && r.abv!=='') ? r.abv : '';
+  document.getElementById('edit-method').value = r.method || '';
   document.getElementById('edit-desc').value = r.description || '';
   document.getElementById('edit-tags').value = r.tags || '';
   document.getElementById('edit-yield-desc').value = r.yieldDesc || '';
@@ -1919,8 +1931,17 @@ function updateSubtitle() {
   document.getElementById('subtitle-edited').textContent = `Edited ${relativeTime(r.updatedAt)}`;
   var _abvEl = document.getElementById('subtitle-abv');
   if (_abvEl) {
-    if (r.abv!=null && r.abv!=='') { _abvEl.style.display=''; _abvEl.innerHTML = '<b>'+(+r.abv)+'%</b> ABV'; }
-    else { _abvEl.style.display='none'; _abvEl.innerHTML=''; }
+    if (r.abv!=null && r.abv!=='') {
+      _abvEl.style.display=''; _abvEl.innerHTML = '<b>'+(+r.abv)+'%</b> ABV'; _abvEl.title='Manual';
+    } else {
+      var _c = computeABV(r);
+      if (_c) {
+        var _shown = _c.hasMethod ? _c.served : _c.mezcla;
+        _abvEl.style.display='';
+        _abvEl.innerHTML = '<b>~'+_shown.toFixed(1)+'%</b> ABV' + (_c.hasMethod ? '' : ' <span style="opacity:.55">sin diluir</span>');
+        _abvEl.title = 'Calculado · mezcla '+_c.mezcla.toFixed(1)+'% · servido '+_c.served.toFixed(1)+'% · '+(_c.alcohol).toFixed(1)+'ml alc / '+(_c.volume).toFixed(0)+'ml';
+      } else { _abvEl.style.display='none'; _abvEl.innerHTML=''; }
+    }
   }
 }
 
@@ -2040,6 +2061,61 @@ function fmt(n) {
   return parseFloat(n.toFixed(3)).toString();
 }
 
+// ===== ABV ENGINE (Phase 2) =====
+var ABV_DILUTION = {neat:0, stirred:0.22, shaken:0.27, build:0.12, blended:0.25, '':0};
+function _normAbv(x){return (x||'').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();}
+var ABV_KEYWORDS = [
+  ['tanquerai',47],['tanqueray',47],['hendrick',44],['botanist',46],['gray whale',43],
+  ['beefeater',40],['puerto las indias',40],['bombay',47],['don q',40],['don !',40],['artesano',40],
+  ['bacardi',40],['alto grande',40],['bravada',40],['milagro',40],
+  ['pitorro',45],['mezcal',45],['tequila',40],
+  ['aperol',11],['campari',25],['averna',29],['fernet',39],
+  ['st germain',20],['st-germain',20],['st germa',20],['germain',20],['sauco',20],
+  ['limoncello',28],['khalua',20],['kahlua',20],['licor de cafe',20],
+  ['licor de melon',20],['midori',20],['melon',20],
+  ['creme de cacao',24],['crema de cacao',24],
+  ['triple sec',30],['cointreau',40],['curacao',30],
+  ['dry vermouth',17],['vermut seco',17],['vermouth seco',17],
+  ['sweet vermouth',16],['vermut',16],['vermouth',16],
+  ['sparkling',12],['espumoso',12],['prosecco',11],['cava',11.5],['champ',12],
+  ['heavy wine',14],['red wine',14],['vino tinto',14],['white wine',12],['vino',13],['wine',13],
+  ['bourbon',40],['scotch',40],['whiskey',40],['whisky',40],['rye',45],
+  ['vodka',40],['ginebra',42],['cognac',40],['brandy',38],['pisco',43],
+  ['gin',42],['ron',40],['rum',40]
+];
+var ABV_ALCO_CATS = {Spirit:1, Wine:1, Beer:1, Liqueur:1, Fortified:1};
+function abvLookup(name, cat){
+  if(!ABV_ALCO_CATS[cat]) return 0;
+  var n=_normAbv(name);
+  for(var i=0;i<ABV_KEYWORDS.length;i++){ if(n.indexOf(ABV_KEYWORDS[i][0])>=0) return ABV_KEYWORDS[i][1]; }
+  return 40; // fallback genérico (destilado)
+}
+function effABV(ing){ return (typeof ing.abv==='number' && !isNaN(ing.abv)) ? ing.abv : abvLookup(ing.name, ing.cat); }
+var ABV_ML = {ml:1, cl:10, dl:100, l:1000, 'fl oz':29.57, floz:29.57, oz:29.57, tsp:4.93, tbsp:14.79, tbs:14.79, cup:236.6, 'bar spoon':5, barspoon:5, pint:473, quart:946, gallon:3785, dash:0.92, das:0.92, drop:0.05, drops:0.05};
+function _abvMl(qty, unit){ var u=(unit||'').toString().toLowerCase().trim(); var fct=ABV_ML[u]; return (fct!=null)? (parseFloat(qty)||0)*fct : 0; }
+function computeABV(r){
+  if(!r || !r.ingredients || !r.ingredients.length) return null;
+  var alc=0, vol=0;
+  r.ingredients.forEach(function(ing){
+    var ml=_abvMl(ing.qty, ing.unit);
+    if(ml<=0) return;
+    vol+=ml;
+    var a=effABV(ing);
+    if(a>0) alc += ml*a/100;
+  });
+  if(vol<=0) return null;
+  var mezcla = alc/vol*100;
+  var hasMethod = !!(r.method && r.method!=='' );
+  var fac = ABV_DILUTION[r.method||''] || 0;
+  var served = alc/(vol*(1+fac))*100;
+  return {mezcla:mezcla, served:served, hasMethod:hasMethod, alcohol:alc, volume:vol};
+}
+function sidebarABV(r){
+  if(r.abv!=null && r.abv!=='') return +r.abv;
+  var c=computeABV(r); if(!c) return null;
+  return c.hasMethod ? c.served : c.mezcla;
+}
+
 function renderIngredients() {
   const r = currentRecipe;
   const tbody = document.getElementById('ing-tbody');
@@ -2063,8 +2139,9 @@ function renderIngredients() {
         <div>
           <input class="ing-name-input" value="${esc(ing.name)}" placeholder="Name…"
             onchange="updateIng(${idx},'name',this.value)" oninput="updateIng(${idx},'name',this.value)"/>
-          <select class="ing-cat-select" onchange="updateIng(${idx},'cat',this.value)"
+          <select class="ing-cat-select" onchange="updateIng(${idx},'cat',this.value);renderIngredients();updateSubtitle()"
             style="color:${catColor(ing.cat)};margin-top:1px">${catOpts}</select>
+          ${ing.cat==='Spirit' ? `<div style="margin-top:2px;display:flex;align-items:center;gap:4px"><input class="ing-abv-input" type="number" min="0" max="100" step="0.1" value="${effABV(ing)}" title="ABV % (editable)" onchange="updateIng(${idx},'abv',this.value===''?null:(parseFloat(this.value)||0));updateSubtitle()" style="width:50px;background:var(--bg3);border:0.5px solid var(--border);color:var(--gold);font-family:'DM Mono',monospace;font-size:10px;padding:2px 4px;border-radius:2px;outline:none;text-align:right"/><span style="font-size:9px;color:var(--ink4);letter-spacing:1px">% ABV</span></div>` : ''}
         </div>
       </div></td>
       <td><div class="ing-cell" style="justify-content:flex-end">
@@ -2189,6 +2266,7 @@ async function saveCurrentRecipe() {
   currentRecipe.version = document.getElementById('edit-version').value;
   var _abvVal = document.getElementById('edit-abv').value;
   currentRecipe.abv = (_abvVal===''||_abvVal==null) ? null : parseFloat(_abvVal);
+  currentRecipe.method = document.getElementById('edit-method').value;
   currentRecipe.description = document.getElementById('edit-desc').value;
   currentRecipe.tags = document.getElementById('edit-tags').value;
   currentRecipe.yieldDesc = document.getElementById('edit-yield-desc').value;
@@ -2211,7 +2289,7 @@ async function newRecipe() {
   const r = {
     id: uid(), name: '', category: '', referenceIngId: null,
     ingredients: [], processNotes: '', technicalNotes: '', flavorNotes: '',
-    author: '', version: 'v1.0', description: '', tags: '', yieldDesc: '', abv: null,
+    author: '', version: 'v1.0', description: '', tags: '', yieldDesc: '', abv: null, method: '',
     createdAt: Date.now(), updatedAt: Date.now()
   };
   allRecipes.unshift(r);
@@ -2923,6 +3001,7 @@ function normalizeImportRecipe(r) {
     author: r.author || '',
     version: r.version || 'v1.0',
     abv: (r.abv!=null && r.abv!=='') ? r.abv : null,
+    method: r.method || '',
     description: r.description || '',
     tags: r.tags || '',
     yieldDesc: r.yieldDesc || r.yield_desc || '',
@@ -3290,6 +3369,7 @@ function renderMobIngredients() {
         <input type="text" value="${esc(ing.unit)}"
           style="background:var(--bg3);border:0.5px solid var(--border);color:var(--ink3);font-family:'DM Mono',monospace;font-size:12px;padding:5px 8px;border-radius:var(--radius);outline:none;width:44px"
           onchange="updateIng(${idx},'unit',this.value)" />
+        ${ing.cat==='Spirit' ? `<input type="number" min="0" max="100" step="0.1" value="${effABV(ing)}" title="ABV %" onchange="updateIng(${idx},'abv',this.value===''?null:(parseFloat(this.value)||0));updateSubtitle()" style="background:var(--bg3);border:0.5px solid var(--border);color:var(--gold);font-family:'DM Mono',monospace;font-size:12px;padding:5px 6px;border-radius:var(--radius);outline:none;width:54px;text-align:right"/>` : ''}
         <span style="flex:1;font-size:11px;color:var(--ink3);font-style:italic">${esc(ing.notes) || ''}</span>
         <button onclick="removeIngredient(${idx})"
           style="background:var(--red-bg);border:0.5px solid var(--red-border);color:#E07060;font-size:11px;padding:5px 10px;border-radius:var(--radius);cursor:pointer;font-family:'Outfit',sans-serif;letter-spacing:1px;text-transform:uppercase">Del</button>
