@@ -1781,6 +1781,12 @@ async function init() {
   renderSidebar();
   showStorageBanner();
   loadInvLive();
+  try{
+    var _vt=document.createElement('div');
+    _vt.textContent='v1.8 \u00b7 2026-12-18';
+    _vt.style.cssText='position:fixed;bottom:3px;left:7px;font:8px/1 "DM Mono",monospace;color:var(--ink4,#7a6a4a);opacity:.4;z-index:3;pointer-events:none;letter-spacing:.5px';
+    document.body.appendChild(_vt);
+  }catch(e){}
 
   // Save on page close
   document.addEventListener('visibilitychange', () => {
