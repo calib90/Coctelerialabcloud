@@ -850,6 +850,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink)}
         <button class="btn btn-ghost btn-sm btn-w100" onclick="openImportExport('import')">⬆ Import</button>
         <button class="btn btn-ghost btn-sm btn-w100" onclick="openImportExport('export')">⬇ Export</button>
       </div>
+      <button class="btn btn-ghost btn-sm btn-w100" onclick="openLocalBackups()">⤺ Copias locales</button>
     </div>
   </aside>
 
@@ -1681,11 +1682,77 @@ async function persist(recipe) {
   if (recipe) cloudSaveRecipe(recipe).catch(console.warn);
 }
 
+// ===== LOCAL BACKUPS (safety net / Option D) =====
+var LS_BACKUP_KEY = 'lab_local_backups_v1';
+function _bkSig(arr){ try{ return JSON.stringify((arr||[]).map(function(r){return [r.id, r.updatedAt, (r.ingredients||[]).length];})); }catch(e){ return Math.random()+''; } }
+function lsBackupList(){ try{ return JSON.parse(localStorage.getItem(LS_BACKUP_KEY)||'[]'); }catch(e){ return []; } }
+function _lsBackupStore(list){
+  while(list.length){
+    try{ localStorage.setItem(LS_BACKUP_KEY, JSON.stringify(list)); return true; }
+    catch(e){ list.pop(); } // drop oldest on quota error, retry
+  }
+  try{ localStorage.removeItem(LS_BACKUP_KEY); }catch(e){}
+  return false;
+}
+function lsBackupSnapshot(reason){
+  try{
+    var local = lsLoad();
+    if(!local || !local.length) return;
+    var list = lsBackupList();
+    if(list.length && _bkSig(list[0].recipes)===_bkSig(local)) return; // unchanged since last
+    list.unshift({ ts: Date.now(), count: local.length, reason: reason||'', recipes: local });
+    list = list.slice(0,3);
+    _lsBackupStore(list);
+  }catch(e){ console.warn('[Backup] snapshot failed', e); }
+}
+function lsBackupBeforeOverwrite(cloud){
+  try{
+    var local = lsLoad();
+    if(!local || !local.length) return;
+    if(_bkSig(local)===_bkSig(cloud)) return; // identical, nothing to protect
+    lsBackupSnapshot('antes de sincronizar con la nube');
+  }catch(e){}
+}
+function lsBackupRestore(ts){
+  var snap = lsBackupList().filter(function(s){ return s.ts===ts; })[0];
+  if(!snap){ toast('Copia no encontrada','error'); return; }
+  lsBackupSnapshot('antes de restaurar'); // make the restore itself undoable
+  allRecipes = snap.recipes;
+  lsSave(allRecipes);
+  cloudSyncAll(allRecipes, true); // force push so the restore persists in the cloud
+  try{ renderSidebar(); }catch(e){}
+  var o=document.getElementById('local-backups-overlay'); if(o) o.remove();
+  toast('Restauradas '+snap.count+' recetas','success');
+}
+function openLocalBackups(){
+  var list = lsBackupList();
+  var old=document.getElementById('local-backups-overlay'); if(old) old.remove();
+  var ov=document.createElement('div'); ov.id='local-backups-overlay';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1200;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.onclick=function(e){ if(e.target===ov) ov.remove(); };
+  var rows = list.length ? list.map(function(s){
+    var when=new Date(s.ts).toLocaleString();
+    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:0.5px solid var(--border)">'
+      +'<div><div style="color:var(--ink);font-size:13px">'+s.count+' recetas</div>'
+      +'<div style="color:var(--ink3);font-size:10px">'+when+(s.reason?' \u00b7 '+s.reason:'')+'</div></div>'
+      +'<button onclick="lsBackupRestore('+s.ts+')" style="background:var(--gold4);border:0.5px solid var(--border2);color:var(--gold);font-family:Outfit,sans-serif;font-size:10px;letter-spacing:1px;text-transform:uppercase;padding:6px 12px;border-radius:3px;cursor:pointer">Restaurar</button>'
+      +'</div>';
+  }).join('') : '<div style="color:var(--ink3);font-size:12px;padding:12px 0">No hay copias locales todav\u00eda. Se crean autom\u00e1ticamente antes de que la nube sobrescriba tus recetas.</div>';
+  ov.innerHTML='<div style="background:var(--bg2);border:0.5px solid var(--border2);border-radius:10px;max-width:420px;width:100%;padding:18px 20px;max-height:80vh;overflow:auto">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">'
+    +'<div style="font-family:\'DM Serif Display\',serif;font-size:18px;color:var(--gold)">Copias locales</div>'
+    +'<button onclick="var o=document.getElementById(\'local-backups-overlay\');if(o)o.remove();" style="background:none;border:none;color:var(--ink3);font-size:20px;cursor:pointer">\u00d7</button></div>'
+    +'<div style="color:var(--ink3);font-size:11px;margin-bottom:10px;line-height:1.5">Instant\u00e1neas de tus recetas en este dispositivo. Restaurar reemplaza las recetas actuales y las sube a la nube.</div>'
+    +rows+'</div>';
+  document.body.appendChild(ov);
+}
+
 async function loadAllRecipes() {
   const cloud = await cloudLoad();
 
   if (cloud !== null && cloud.length > 0) {
-    // Cloud has data — always trust cloud, update local cache
+    // Cloud has data — snapshot local first (safety net), then trust cloud
+    lsBackupBeforeOverwrite(cloud);
     lsSave(cloud);
     setSyncStatus('saved');
     return cloud;
@@ -1788,7 +1855,7 @@ async function init() {
   loadInvLive();
   try{
     var _vt=document.createElement('div');
-    _vt.textContent='v1.12 \u00b7 2026-12-20';
+    _vt.textContent='v1.13 \u00b7 2026-12-21';
     _vt.style.cssText='position:fixed;bottom:3px;left:7px;font:8px/1 "DM Mono",monospace;color:var(--ink4,#7a6a4a);opacity:.4;z-index:3;pointer-events:none;letter-spacing:.5px';
     document.body.appendChild(_vt);
   }catch(e){}
