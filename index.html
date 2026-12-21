@@ -1788,7 +1788,7 @@ async function init() {
   loadInvLive();
   try{
     var _vt=document.createElement('div');
-    _vt.textContent='v1.9 \u00b7 2026-12-20';
+    _vt.textContent='v1.10 \u00b7 2026-12-20';
     _vt.style.cssText='position:fixed;bottom:3px;left:7px;font:8px/1 "DM Mono",monospace;color:var(--ink4,#7a6a4a);opacity:.4;z-index:3;pointer-events:none;letter-spacing:.5px';
     document.body.appendChild(_vt);
   }catch(e){}
@@ -2207,7 +2207,7 @@ function renderIngredients() {
       <td><div class="ing-cell ing-name-cell">
         <div>
           <input class="ing-name-input" value="${esc(ing.name)}" placeholder="Name…"
-            onchange="updateIng(${idx},'name',this.value)" oninput="updateIng(${idx},'name',this.value)"/>
+            onchange="updateIng(${idx},'name',this.value);renderIngredients();updateSubtitle()" oninput="updateIng(${idx},'name',this.value)"/>
           <select class="ing-cat-select" onchange="updateIng(${idx},'cat',this.value);renderIngredients();updateSubtitle()"
             style="color:${catColor(ing.cat)};margin-top:1px">${catOpts}</select>
           ${(abvIsAlcoholCat(ing.cat) && abvShowCat(r.category)) ? `<div style="margin-top:2px;display:flex;align-items:center;gap:4px"><input class="ing-abv-input" type="number" min="0" max="100" step="0.1" value="${effABV(ing)}" title="ABV % (editable)" onchange="updateIng(${idx},'abv',this.value===''?null:(parseFloat(this.value)||0));updateSubtitle()" style="width:50px;background:var(--bg3);border:0.5px solid var(--border);color:var(--gold);font-family:'DM Mono',monospace;font-size:10px;padding:2px 4px;border-radius:2px;outline:none;text-align:right"/><span style="font-size:9px;color:var(--ink4);letter-spacing:1px">% ABV</span>${effABVInfo(ing).warn ? ` <span title="Marca no está en el ABV Inventory — usando genérico" style="color:#b98bd9;font-size:11px;cursor:help">⚠</span>` : ''}${effABVInfo(ing).inf ? ` ${ABV_FLASK}` : ''}</div>` : ''}
@@ -3422,7 +3422,7 @@ function renderMobIngredients() {
         <div style="flex:1;min-width:0">
           <input style="background:none;border:none;color:${isDriver ? 'var(--gold)' : 'var(--ink)'};font-size:14px;width:100%;outline:none;font-family:'Outfit',sans-serif;font-weight:500"
             value="${esc(ing.name)}" placeholder="Name…"
-            onchange="updateIng(${idx},'name',this.value)" />
+            onchange="updateIng(${idx},'name',this.value);renderIngredients();updateSubtitle()" />
           <div style="font-size:11px;color:var(--ink3);margin-top:2px">${ing.cat || ''}</div>
         </div>
         <div style="text-align:right;flex-shrink:0">
