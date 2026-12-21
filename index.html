@@ -1724,6 +1724,16 @@ function lsBackupRestore(ts){
   var o=document.getElementById('local-backups-overlay'); if(o) o.remove();
   toast('Restauradas '+snap.count+' recetas','success');
 }
+function lsBackupManual(){
+  var local = lsLoad();
+  if(!local || !local.length){ toast('No hay recetas para respaldar','error'); return; }
+  var list = lsBackupList();
+  list.unshift({ ts: Date.now(), count: local.length, reason: 'copia manual', recipes: local });
+  list = list.slice(0,3);
+  _lsBackupStore(list);
+  toast('Copia creada ('+local.length+' recetas)','success');
+  openLocalBackups();
+}
 function openLocalBackups(){
   var list = lsBackupList();
   var old=document.getElementById('local-backups-overlay'); if(old) old.remove();
@@ -1743,6 +1753,7 @@ function openLocalBackups(){
     +'<div style="font-family:\'DM Serif Display\',serif;font-size:18px;color:var(--gold)">Copias locales</div>'
     +'<button onclick="var o=document.getElementById(\'local-backups-overlay\');if(o)o.remove();" style="background:none;border:none;color:var(--ink3);font-size:20px;cursor:pointer">\u00d7</button></div>'
     +'<div style="color:var(--ink3);font-size:11px;margin-bottom:10px;line-height:1.5">Instant\u00e1neas de tus recetas en este dispositivo. Restaurar reemplaza las recetas actuales y las sube a la nube.</div>'
+    +'<button onclick="lsBackupManual()" class="btn btn-gold btn-sm" style="width:100%;margin-bottom:12px">+ Crear copia ahora</button>'
     +rows+'</div>';
   document.body.appendChild(ov);
 }
@@ -1855,7 +1866,7 @@ async function init() {
   loadInvLive();
   try{
     var _vt=document.createElement('div');
-    _vt.textContent='v1.13 \u00b7 2026-12-21';
+    _vt.textContent='v1.14 \u00b7 2026-12-21';
     _vt.style.cssText='position:fixed;bottom:3px;left:7px;font:8px/1 "DM Mono",monospace;color:var(--ink4,#7a6a4a);opacity:.4;z-index:3;pointer-events:none;letter-spacing:.5px';
     document.body.appendChild(_vt);
   }catch(e){}
