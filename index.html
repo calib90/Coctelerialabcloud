@@ -1915,7 +1915,7 @@ async function init() {
   loadInvLive();
   try{
     var _vt=document.createElement('div');
-    _vt.textContent='v1.16 \u00b7 2026-12-21';
+    _vt.textContent='v1.17 \u00b7 2026-12-21';
     _vt.style.cssText='position:fixed;bottom:3px;left:7px;font:8px/1 "DM Mono",monospace;color:var(--ink4,#7a6a4a);opacity:.4;z-index:3;pointer-events:none;letter-spacing:.5px';
     document.body.appendChild(_vt);
   }catch(e){}
@@ -1998,7 +1998,7 @@ function renderSidebar() {
       <div class="recipe-item-name">${esc(r.name) || 'Untitled'}</div>
       <div class="recipe-item-meta">
         <div class="cat-dot bg-cat-${catKey}"></div>
-        <span>${r.category || 'Uncategorized'}</span>
+        <span>${esc(r.category) || 'Uncategorized'}</span>
         <span>·</span>
         <span>${r.ingredients ? r.ingredients.length : 0} ing.</span>
         <span>·</span>
@@ -2071,7 +2071,7 @@ function updateSubtitle() {
   const r = currentRecipe;
   const catKey = (r.category || 'other').toLowerCase();
   document.getElementById('subtitle-cat').innerHTML = r.category
-    ? `<span class="cat-${catKey}">${r.category}</span>` : '';
+    ? `<span class="cat-${catKey}">${esc(r.category)}</span>` : '';
   const ref = r.referenceIngId ? r.ingredients.find(i => i.id === r.referenceIngId) : null;
   document.getElementById('subtitle-ref').textContent = ref ? `Driver: ${ref.name}` : '';
   document.getElementById('subtitle-edited').textContent = `Edited ${relativeTime(r.updatedAt)}`;
@@ -2098,7 +2098,7 @@ function renderDriverSelect() {
   const r = currentRecipe;
   const sel = document.getElementById('driver-select');
   sel.innerHTML = '<option value="">— select ingredient —</option>' +
-    (r.ingredients || []).map(i => `<option value="${i.id}" ${r.referenceIngId === i.id ? 'selected' : ''}>${i.name} (${i.qty} ${i.unit})</option>`).join('');
+    (r.ingredients || []).map(i => `<option value="${i.id}" ${r.referenceIngId === i.id ? 'selected' : ''}>${esc(i.name)} (${i.qty} ${i.unit})</option>`).join('');
   onDriverChange(false);
 }
 
@@ -2594,7 +2594,7 @@ function renderStats() {
     const sc = i.qty * effectiveFactor;
     const pct = totalBase > 0 ? ((i.qty / totalBase) * 100).toFixed(1) : '0';
     return `<tr>
-      <td style="padding:7px 10px;color:var(--ink);font-size:13px">${i.name}</td>
+      <td style="padding:7px 10px;color:var(--ink);font-size:13px">${esc(i.name)}</td>
       <td style="padding:7px 10px;font-family:'DM Mono',monospace;font-size:12px;color:var(--ink2);text-align:right">${i.qty} ${i.unit}</td>
       <td style="padding:7px 10px;font-family:'DM Mono',monospace;font-size:12px;color:var(--gold);text-align:right">${fmt(sc)} ${i.unit}</td>
       <td style="padding:7px 10px;font-size:12px;color:var(--ink3);text-align:right">${pct}%</td>
@@ -3226,7 +3226,7 @@ function showImportPreview() {
     return `<div style="padding:8px 12px;border-bottom:0.5px solid var(--border);display:flex;align-items:center;gap:10px;font-size:12px">
       <span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--ink3);min-width:20px">${i + 1}</span>
       <span style="flex:1;color:var(--ink)">${esc(r.name)}</span>
-      <span style="font-size:10px;color:var(--ink3)">${r.category || '—'}</span>
+      <span style="font-size:10px;color:var(--ink3)">${esc(r.category) || '—'}</span>
       <span style="font-size:10px;color:var(--ink3)">${r.ingredients.length} ing.</span>
       ${conflict ? `<span style="font-size:9px;letter-spacing:1px;text-transform:uppercase;color:#E07060;background:var(--red-bg);border:0.5px solid var(--red-border);padding:2px 6px;border-radius:2px">exists</span>` : `<span style="font-size:9px;color:var(--green)">new</span>`}
     </div>`;
@@ -3314,7 +3314,7 @@ function renderExportChecklist() {
   el.innerHTML = allRecipes.map(r => `
     <label style="display:flex;align-items:center;gap:8px;padding:6px 8px;cursor:pointer;font-size:12px;color:var(--ink2);border-bottom:0.5px solid var(--border)">
       <input type="checkbox" class="export-check" value="${r.id}" style="accent-color:var(--gold)" onchange="updateExportPreview()"/>
-      ${esc(r.name)} <span style="color:var(--ink3);font-size:10px">${r.category || '—'}</span>
+      ${esc(r.name)} <span style="color:var(--ink3);font-size:10px">${esc(r.category) || '—'}</span>
     </label>`).join('');
 }
 
@@ -3413,7 +3413,7 @@ function printRecipeCard() {
   if (!currentRecipe) { toast('No recipe selected', 'error'); return; }
   const r = currentRecipe;
   const ingRows = (r.ingredients || []).map(i =>
-    `<tr><td style="padding:5px 8px;border-bottom:1px solid #e0d8cc">${i.name}</td>
+    `<tr><td style="padding:5px 8px;border-bottom:1px solid #e0d8cc">${esc(i.name)}</td>
      <td style="padding:5px 8px;border-bottom:1px solid #e0d8cc;text-align:right;font-family:monospace">${i.qty}</td>
      <td style="padding:5px 8px;border-bottom:1px solid #e0d8cc;color:#888">${i.unit}</td>
      <td style="padding:5px 8px;border-bottom:1px solid #e0d8cc;color:#888;font-size:11px">${i.cat || ''}</td>
@@ -5207,19 +5207,20 @@ function TeaLab() {
   function tlPrint() {
     var win = window.open("","_blank","width=800,height=900");
     if (!win) return;
+    var _te = function(x){ return String(x==null?"":x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\"/g,"&quot;"); };
     var rows = ings.map(function(ing) {
       var modes = [];
       if(ing.traditional&&ing.traditional.tempMin) modes.push("Traditional: "+ing.traditional.tempMin+"-"+(ing.traditional.tempMax||"")+"C, "+(ing.traditional.timeMin||"")+"-"+(ing.traditional.timeMax||"")+"min");
       if(ing.coldBrew&&ing.coldBrew.timeMin) modes.push("Cold Brew: "+(ing.coldBrew.timeMin||"")+"-"+(ing.coldBrew.timeMax||"")+"hr");
       if(ing.gongfu&&ing.gongfu.tempMin) modes.push("Gongfu: "+(ing.gongfu.tempMin||"")+"C");
       if(ing.spiritInfusion&&ing.spiritInfusion.viable==="yes") modes.push("Spirit Infusion: "+(ing.spiritInfusion.abv||"")+"% ABV");
-      return "<tr><td>"+ing.name+"</td><td>"+(ing.category||"-")+"</td><td>"+(ing.origin||"-")+"</td>"
-        +"<td>"+(ing.caffeineLevel||"-")+"</td><td>"+(ing.flavorNotes||"-")+"</td>"
+      return "<tr><td>"+_te(ing.name)+"</td><td>"+_te(ing.category||"-")+"</td><td>"+_te(ing.origin||"-")+"</td>"
+        +"<td>"+_te(ing.caffeineLevel||"-")+"</td><td>"+_te(ing.flavorNotes||"-")+"</td>"
         +"<td style='font-size:10px'>"+modes.join("<br>")+"</td></tr>";
     }).join("");
     var blendRows = blends.map(function(b) {
-      var comps = (b.components||[]).map(function(c){return c.name+" "+c.pct+"%";}).join(", ");
-      return "<tr><td>"+b.name+"</td><td>"+comps+"</td><td>"+(b.notes||"-")+"</td></tr>";
+      var comps = (b.components||[]).map(function(c){return _te(c.name)+" "+_te(c.pct)+"%";}).join(", ");
+      return "<tr><td>"+_te(b.name)+"</td><td>"+comps+"</td><td>"+_te(b.notes||"-")+"</td></tr>";
     }).join("");
     win.document.write("<html><head><title>Tea Lab · Export</title><style>"
       +"body{font-family:Georgia,serif;color:#1a1a1a;padding:30px;max-width:1000px;margin:0 auto}"
