@@ -1487,7 +1487,7 @@ async function cloudLoad() {
 }
 
 async function cloudSaveRecipe(recipe) {
-  if (!CLOUD_ENABLED()) { setSyncStatus('offline'); return; }
+  if (!CLOUD_ENABLED()) { setSyncStatus('offline'); return false; }
   setSyncStatus('saving');
   try {
     const res  = await fetch(CLOUD_SCRIPT_URL, { method:'POST', redirect:'follow',
@@ -1495,11 +1495,14 @@ async function cloudSaveRecipe(recipe) {
     const data = await res.json();
     if (data.status === 'ok') {
       setSyncStatus('saved');
+      if (recipe && recipe.id) pendingClear([recipe.id]);
+      return true;
     } else {
       setSyncStatus('error');
       console.warn('[Cloud] saveRecipe error:', data.message);
+      return false;
     }
-  } catch(e) { setSyncStatus('error'); console.warn('[Cloud] saveRecipe failed:', e); }
+  } catch(e) { setSyncStatus('error'); console.warn('[Cloud] saveRecipe failed:', e); return false; }
 }
 
 async function cloudDeleteRecipe(id) {
@@ -1523,11 +1526,13 @@ async function cloudSyncAll(recipes, force) {
     if (data.status === 'ok') {
       setSyncStatus('saved');
       console.log('[Cloud] syncAll complete:', data.count, 'recipes');
+      return true;
     } else {
       setSyncStatus('error');
       console.warn('[Cloud] syncAll blocked:', data.message);
+      return false;
     }
-  } catch(e) { setSyncStatus('error'); console.warn('[Cloud] syncAll failed:', e); }
+  } catch(e) { setSyncStatus('error'); console.warn('[Cloud] syncAll failed:', e); return false; }
 }
 
 const LS_KEY = 'recipeMultiplicator_v2';
@@ -1679,8 +1684,42 @@ function lsLoad() {
 async function persist(recipe) {
   lsSave(allRecipes);
   updateStorageStatus('saved');
-  if (recipe) cloudSaveRecipe(recipe).catch(console.warn);
+  if (recipe) {
+    pendingAdd(recipe.id);                          // assume unsynced until the cloud confirms
+    if (CLOUD_ENABLED() && navigator.onLine !== false) {
+      cloudSaveRecipe(recipe).catch(console.warn);  // clears its id from the queue on success
+    } else {
+      setSyncStatus('offline'); updatePendingBadge();
+    }
+  }
 }
+
+// ===== OFFLINE-SAFE SYNC (Option A: pending queue + reconnect flush + overwrite guard) =====
+var LS_PENDING_KEY = 'lab_pending_sync_v1';
+function pendingGet(){ try{ var a=JSON.parse(localStorage.getItem(LS_PENDING_KEY)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function pendingSet(ids){ try{ localStorage.setItem(LS_PENDING_KEY, JSON.stringify((ids||[]).slice(0,1000))); }catch(e){} }
+function pendingAdd(id){ if(!id) return; var a=pendingGet(); if(a.indexOf(id)<0){ a.push(id); pendingSet(a); } updatePendingBadge(); }
+function pendingClear(ids){ if(!ids||!ids.length) return; var set={}; ids.forEach(function(i){set[i]=1;}); pendingSet(pendingGet().filter(function(i){return !set[i];})); updatePendingBadge(); }
+function updatePendingBadge(){
+  var n=pendingGet().length, el=document.getElementById('cloud-sync-status');
+  if(!el) return;
+  if(n>0){ el.textContent='\u2601 '+n+' por subir'; el.style.color='#f0c070'; }
+}
+async function flushPending(){
+  if(!CLOUD_ENABLED() || navigator.onLine===false) return;
+  var ids=pendingGet(); if(!ids.length) return;
+  setSyncStatus('saving');
+  var byId={}; allRecipes.forEach(function(r){ if(r&&r.id) byId[r.id]=r; });
+  for(var i=0;i<ids.length;i++){
+    var r=byId[ids[i]];
+    if(!r){ pendingClear([ids[i]]); continue; }   // no longer local — drop from queue
+    var ok=await cloudSaveRecipe(r);               // clears its own id on success
+    if(!ok) break;                                 // stop; the rest stay queued for next time
+  }
+  if(pendingGet().length===0){ setSyncStatus('saved'); toast('Cambios offline sincronizados','success'); }
+  updatePendingBadge();
+}
+window.flushPending=flushPending;
 
 // ===== LOCAL BACKUPS (safety net / Option D) =====
 var LS_BACKUP_KEY = 'lab_local_backups_v1';
@@ -1762,8 +1801,18 @@ async function loadAllRecipes() {
   const cloud = await cloudLoad();
 
   if (cloud !== null && cloud.length > 0) {
-    // Cloud has data — snapshot local first (safety net), then trust cloud
+    // Cloud has data — snapshot local first (safety net)
     lsBackupBeforeOverwrite(cloud);
+    var _pend = pendingGet();
+    if (_pend.length) {
+      // Overwrite guard: keep unsynced local edits; cloud still wins for everything else
+      var _local = lsLoad(), _lById = {}; _local.forEach(function(r){ if(r&&r.id) _lById[r.id]=r; });
+      var _merged = cloud.slice(), _cIdx = {}; _merged.forEach(function(r,i){ if(r&&r.id) _cIdx[r.id]=i; });
+      _pend.forEach(function(id){ var lr=_lById[id]; if(!lr) return; if(id in _cIdx) _merged[_cIdx[id]]=lr; else _merged.unshift(lr); });
+      lsSave(_merged);
+      setSyncStatus('saved');
+      return _merged; // pending stay queued; flushPending() pushes them up to the cloud
+    }
     lsSave(cloud);
     setSyncStatus('saved');
     return cloud;
@@ -1866,7 +1915,7 @@ async function init() {
   loadInvLive();
   try{
     var _vt=document.createElement('div');
-    _vt.textContent='v1.14 \u00b7 2026-12-21';
+    _vt.textContent='v1.15 \u00b7 2026-12-21';
     _vt.style.cssText='position:fixed;bottom:3px;left:7px;font:8px/1 "DM Mono",monospace;color:var(--ink4,#7a6a4a);opacity:.4;z-index:3;pointer-events:none;letter-spacing:.5px';
     document.body.appendChild(_vt);
   }catch(e){}
@@ -1877,6 +1926,12 @@ async function init() {
   });
   window.addEventListener('beforeunload', () => lsSave(allRecipes));
   window.addEventListener('pagehide', () => lsSave(allRecipes));
+
+  // Option A: auto-sync on reconnect + pending badge
+  window.addEventListener('online', function(){ setSyncStatus('saving'); flushPending(); });
+  window.addEventListener('offline', function(){ setSyncStatus('offline'); });
+  updatePendingBadge();
+  if (navigator.onLine !== false) flushPending();
 }
 
 function showStorageBanner() {
