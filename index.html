@@ -1915,7 +1915,7 @@ async function init() {
   loadInvLive();
   try{
     var _vt=document.createElement('div');
-    _vt.textContent='v1.15 \u00b7 2026-12-21';
+    _vt.textContent='v1.16 \u00b7 2026-12-21';
     _vt.style.cssText='position:fixed;bottom:3px;left:7px;font:8px/1 "DM Mono",monospace;color:var(--ink4,#7a6a4a);opacity:.4;z-index:3;pointer-events:none;letter-spacing:.5px';
     document.body.appendChild(_vt);
   }catch(e){}
@@ -3479,6 +3479,20 @@ document.addEventListener('keydown', e => {
 //
 const isMobile = () => window.innerWidth <= 700;
 
+// Reset to the fresh "just opened" state (mobile): no recipe selected, empty state, sidebar closed.
+function goHomeMobile() {
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; try { saveCurrentRecipe(); } catch(e){} } // flush pending autosave
+  currentRecipe = null;
+  scaleFactor = 1; scaleInputVal = null; driverIngId = null; yieldMultiplier = 1;
+  var sb = document.querySelector('.sidebar'); if (sb) sb.classList.remove('mob-open');
+  var ed = document.getElementById('recipe-editor'); if (ed) ed.style.display = 'none';
+  var es = document.getElementById('empty-state'); if (es) es.style.display = 'flex';
+  ['library','scale','ingredients','notes','new'].forEach(function(v){
+    var b = document.getElementById('mnav-'+v); if (b) b.classList.remove('active');
+  });
+  try { renderSidebar(); } catch(e){}
+}
+
 // Mobile bottom nav controller
 function mobNav(view) {
   if (!isMobile()) return;
@@ -3493,6 +3507,7 @@ function mobNav(view) {
   const emptyState = document.getElementById('empty-state');
 
   if (view === 'library') {
+    if (sidebar.classList.contains('mob-open')) { goHomeMobile(); return; } // 2nd tap = back to fresh state
     sidebar.classList.add('mob-open');
     return;
   }
