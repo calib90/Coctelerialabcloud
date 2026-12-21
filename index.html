@@ -386,13 +386,13 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink)}
   flex-shrink:0;background:rgba(12,9,5,0.3);gap:0;
 }
 .tab-btn{
-  font-family:'Outfit',sans-serif;font-size:9.5px;letter-spacing:2px;
+  font-family:'Outfit',sans-serif;font-size:11px;letter-spacing:1.2px;font-weight:500;
   text-transform:uppercase;padding:11px 0;background:none;border:none;
-  border-bottom:2px solid transparent;color:var(--ink3);cursor:pointer;
+  border-bottom:2px solid transparent;color:var(--ink2);cursor:pointer;
   margin-right:22px;transition:all .18s;
 }
 .tab-btn.active{color:var(--gold);border-bottom-color:var(--gold)}
-.tab-btn:hover:not(.active){color:var(--ink2)}
+.tab-btn:hover:not(.active){color:var(--ink)}
 .tab-panel{display:none;padding:20px 24px}
 .tab-panel.active{display:block}
 
@@ -626,7 +626,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink)}
   .batch-pick-btn{font-size:12px;padding:6px 12px}
   .tabs{padding:0 14px;overflow-x:auto;scrollbar-width:none;gap:0}
   .tabs::-webkit-scrollbar{display:none}
-  .tab-btn{font-size:10px;margin-right:16px;padding:10px 0;white-space:nowrap}
+  .tab-btn{font-size:11px;margin-right:16px;padding:10px 0;white-space:nowrap}
   .tab-panel{padding:14px 14px 80px}
   .ing-table-wrap{overflow:visible;border:none;background:none}
   .ing-table{display:none}
@@ -1915,7 +1915,7 @@ async function init() {
   loadInvLive();
   try{
     var _vt=document.createElement('div');
-    _vt.textContent='v1.18 \u00b7 2026-12-21';
+    _vt.textContent='v1.19 \u00b7 2026-12-21';
     _vt.style.cssText='position:fixed;bottom:3px;left:7px;font:8px/1 "DM Mono",monospace;color:var(--ink4,#7a6a4a);opacity:.4;z-index:3;pointer-events:none;letter-spacing:.5px';
     document.body.appendChild(_vt);
   }catch(e){}
