@@ -1788,7 +1788,7 @@ async function init() {
   loadInvLive();
   try{
     var _vt=document.createElement('div');
-    _vt.textContent='v1.10 \u00b7 2026-12-20';
+    _vt.textContent='v1.11 \u00b7 2026-12-20';
     _vt.style.cssText='position:fixed;bottom:3px;left:7px;font:8px/1 "DM Mono",monospace;color:var(--ink4,#7a6a4a);opacity:.4;z-index:3;pointer-events:none;letter-spacing:.5px';
     document.body.appendChild(_vt);
   }catch(e){}
@@ -1871,6 +1871,7 @@ function renderSidebar() {
         <span>·</span>
         <span>${rel}</span>
         ${(()=>{var a=sidebarABV(r);if(a==null)return "";var man=(r.abv!=null&&r.abv!=="");var att=recipeNeedsAttention(r);return `<span>·</span><span class="recipe-item-abv" style="${att?'color:#b98bd9':''}"${att?' title="Una marca no está en tu ABV Inventory"':''}>${man?"":"~"}${a.toFixed(0)}% ABV</span>`;})()}
+        ${recipeNeedsMethod(r) ? `<span>·</span>${ABV_SHAKER}` : ''}
       </div>
       <button class="recipe-item-del" onclick="event.stopPropagation();promptDelete('${r.id}')" title="Delete">×</button>
     </div>`;
@@ -2144,6 +2145,8 @@ function abvResolve(name, cat){
   if(inv!=null) return {abv:inv, warn:false, inf:inf, src:'inventory'};
   return {abv:abvGeneric(n), warn:!inf, inf:inf, src:inf?'infusion':'fallback'};
 }
+var ABV_SHAKER='<span title="Sin t\u00e9cnica de preparaci\u00f3n asignada" style="display:inline-flex;align-items:center;cursor:help"><svg width="11" height="11" viewBox="0 0 22 22" fill="none" stroke="#d8a24a" stroke-width="1.7" stroke-linejoin="round"><rect x="7.4" y="1.2" width="7.2" height="3.4"/><path d="M5.7 3.9 H16.3 L13.9 20.8 H8.1 Z"/></svg></span>';
+function recipeNeedsMethod(r){ return abvShowCat(r.category) && !(r.method && r.method!==''); }
 function recipeNeedsAttention(r){
   if(!r || !abvShowCat(r.category) || !r.ingredients) return false;
   for(var i=0;i<r.ingredients.length;i++){
