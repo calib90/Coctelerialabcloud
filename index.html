@@ -1915,7 +1915,7 @@ async function init() {
   loadInvLive();
   try{
     var _vt=document.createElement('div');
-    _vt.textContent='v1.21 \u00b7 2026-12-21';
+    _vt.textContent='v1.22 \u00b7 2026-12-22';
     _vt.style.cssText='position:fixed;bottom:3px;left:7px;font:8px/1 "DM Mono",monospace;color:var(--ink4,#7a6a4a);opacity:.4;z-index:3;pointer-events:none;letter-spacing:.5px';
     document.body.appendChild(_vt);
   }catch(e){}
@@ -3467,10 +3467,30 @@ function printRecipeCard() {
     .footer{margin-top:32px;font-size:10px;color:#ccc;text-align:right;letter-spacing:1px}
     @media print{.card{padding:16px}}
   </style></head><body>${cards}</body></html>`;
-  const win = window.open('', '_blank');
-  win.document.write(html);
-  win.document.close();
-  win.onload = () => { win.focus(); win.print(); };
+  printViaIframe(html);
+}
+
+// Print inside the app via a hidden iframe. window.open breaks in a home-screen
+// (standalone) PWA on iOS — it leaves the app with no way back. The iframe keeps
+// the print dialog over the app, so dismissing it returns you right where you were.
+function printViaIframe(html) {
+  const old = document.getElementById('print-frame');
+  if (old) old.remove();
+  const ifr = document.createElement('iframe');
+  ifr.id = 'print-frame';
+  ifr.setAttribute('aria-hidden', 'true');
+  ifr.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px;height:1000px;border:0';
+  document.body.appendChild(ifr);
+  const d = ifr.contentWindow.document;
+  d.open(); d.write(html); d.close();
+  let done = false;
+  const go = () => {
+    if (done) return; done = true;
+    try { ifr.contentWindow.focus(); ifr.contentWindow.print(); } catch(e) { console.warn('print failed', e); }
+    setTimeout(() => { try { ifr.remove(); } catch(e) {} }, 3000);
+  };
+  ifr.onload = go;
+  setTimeout(go, 700); // fallback if onload doesn't fire after document.write
 }
 
 //
