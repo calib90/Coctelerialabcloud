@@ -1887,7 +1887,7 @@ async function init() {
   loadInvLive();
   try{
     var _vt=document.createElement('div');
-    _vt.textContent='v1.28 \u00b7 2026-12-22';
+    _vt.textContent='v1.29 \u00b7 2026-12-22';
     _vt.style.cssText='position:fixed;bottom:3px;left:7px;font:8px/1 "DM Mono",monospace;color:var(--ink4,#7a6a4a);opacity:.4;z-index:3;pointer-events:none;letter-spacing:.5px';
     document.body.appendChild(_vt);
   }catch(e){}
@@ -2191,13 +2191,13 @@ function _normAbv(x){return (x||'').toString().normalize('NFD').replace(/[\u0300
 var ABV_GEN_TOK = {};
 ("gin ginebra rum ron vodka tequila mezcal vermouth vermut bourbon whiskey whisky scotch rye cognac brandy pisco pitorro aquavit singani "+
  "triple sec limoncello cava prosecco champagne champ creme crema de cacao falernum curacao amaretto sambuca "+
- "dry sweet blanco white dark gold dorado anejo reposado aged spiced blended red espumoso seco rosado rosa extra light silver plata oro joven heavy wine vino sparkling licor cafe melon coco coconut banana cherry old overproof navy strength infuse infusion washed fat butter brown bacon pina pineapple spice jamaica agricola premium reserva reserve").split(" ").forEach(function(t){if(t)ABV_GEN_TOK[t]=1;});
+ "dry sweet blanco white dark gold dorado anejo reposado aged spiced blended red espumoso seco rosado rosa extra light silver plata oro joven heavy wine vino sparkling licor cafe melon coco coconut banana cherry old overproof navy strength infuse infusion washed fat butter brown bacon pina pineapple spice jamaica agricola premium reserva reserve oscuro dulce bianco mezclado centeno jerez sin gas con goma xantana alta graduacion guineo floral infusionado infusionada lavado guisante").split(" ").forEach(function(t){if(t)ABV_GEN_TOK[t]=1;});
 var ABV_TYPES = [
  ['dry vermouth',17],['vermut seco',17],['vermouth seco',17],['sweet vermouth',16],['vermut',16],['vermouth',16],
  ['triple sec',15],['creme de cacao',24],['crema de cacao',24],['licor de cafe',20],['licor de melon',20],
  ['limoncello',28],['curacao',30],['amaretto',28],['sambuca',38],['falernum',11],
- ['heavy wine',17],['red wine',14],['vino tinto',14],['white wine',12],['sparkling',12],['espumoso',12],['prosecco',11],['cava',11.5],['champ',12],['vino',13],['wine',13],
- ['pitorro',55],['mezcal',45],['tequila',40],['bourbon',40],['scotch',40],['whiskey',40],['whisky',40],['rye',45],
+ ['heavy wine',17],['jerez',17],['red wine',14],['vino tinto',14],['white wine',12],['sparkling',12],['espumoso',12],['prosecco',11],['cava',11.5],['champ',12],['vino',13],['wine',13],
+ ['pitorro',55],['mezcal',45],['tequila',40],['whiskey de centeno',45],['centeno',45],['bourbon',40],['scotch',40],['whiskey',40],['whisky',40],['rye',45],
  ['vodka',40],['ginebra',42],['gin',42],['cognac',40],['brandy',38],['pisco',43],['ron',40],['rum',40]
 ];
 function abvGeneric(n){ for(var i=0;i<ABV_TYPES.length;i++){ if(n.indexOf(ABV_TYPES[i][0])>=0) return ABV_TYPES[i][1]; } return 40; }
