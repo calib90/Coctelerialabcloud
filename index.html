@@ -1036,7 +1036,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink)}
             <div style="background:var(--bg3);border:0.5px solid var(--border);border-radius:var(--radius);padding:14px;text-align:center">
               <div style="font-size:22px;opacity:.5;margin-bottom:6px">🖨</div>
               <div style="font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold);margin-bottom:4px">Print Card</div>
-              <div style="font-size:10px;color:var(--ink3);margin-bottom:10px">Current recipe · Printable</div>
+              <div style="font-size:10px;color:var(--ink3);margin-bottom:10px">Según selección · Imprimible</div>
               <button class="btn btn-outline btn-sm btn-w100" onclick="printRecipeCard()">Print / PDF</button>
             </div>
 
@@ -1915,7 +1915,7 @@ async function init() {
   loadInvLive();
   try{
     var _vt=document.createElement('div');
-    _vt.textContent='v1.19 \u00b7 2026-12-21';
+    _vt.textContent='v1.21 \u00b7 2026-12-21';
     _vt.style.cssText='position:fixed;bottom:3px;left:7px;font:8px/1 "DM Mono",monospace;color:var(--ink4,#7a6a4a);opacity:.4;z-index:3;pointer-events:none;letter-spacing:.5px';
     document.body.appendChild(_vt);
   }catch(e){}
@@ -3311,11 +3311,18 @@ function updateExportPreview() {
 function renderExportChecklist() {
   const el = document.getElementById('export-checklist');
   if (!el) return;
+  const prev = new Set([...el.querySelectorAll('.export-check:checked')].map(cb => cb.value));
   el.innerHTML = allRecipes.map(r => `
     <label style="display:flex;align-items:center;gap:8px;padding:6px 8px;cursor:pointer;font-size:12px;color:var(--ink2);border-bottom:0.5px solid var(--border)">
-      <input type="checkbox" class="export-check" value="${r.id}" style="accent-color:var(--gold)" onchange="updateExportPreview()"/>
+      <input type="checkbox" class="export-check" value="${esc(r.id)}" ${prev.has(r.id) ? 'checked' : ''} style="accent-color:var(--gold)" onchange="updateExportCount()"/>
       ${esc(r.name)} <span style="color:var(--ink3);font-size:10px">${esc(r.category) || '—'}</span>
     </label>`).join('');
+}
+// Update only the count text when a checkbox toggles — do NOT rebuild the list (that wiped the selection)
+function updateExportCount() {
+  const txt = document.getElementById('export-preview-text');
+  const list = getExportScope();
+  if (txt) txt.textContent = `${list.length} recipe${list.length !== 1 ? 's' : ''} will be exported.`;
 }
 
 //
@@ -3409,30 +3416,15 @@ function downloadCSVTemplate() {
 }
 
 //
-function printRecipeCard() {
-  if (!currentRecipe) { toast('No recipe selected', 'error'); return; }
-  const r = currentRecipe;
+function recipeCardHTML(r) {
   const ingRows = (r.ingredients || []).map(i =>
     `<tr><td style="padding:5px 8px;border-bottom:1px solid #e0d8cc">${esc(i.name)}</td>
      <td style="padding:5px 8px;border-bottom:1px solid #e0d8cc;text-align:right;font-family:monospace">${i.qty}</td>
-     <td style="padding:5px 8px;border-bottom:1px solid #e0d8cc;color:#888">${i.unit}</td>
-     <td style="padding:5px 8px;border-bottom:1px solid #e0d8cc;color:#888;font-size:11px">${i.cat || ''}</td>
-     <td style="padding:5px 8px;border-bottom:1px solid #e0d8cc;color:#aaa;font-size:11px">${i.notes || ''}</td></tr>`
+     <td style="padding:5px 8px;border-bottom:1px solid #e0d8cc;color:#888">${esc(i.unit||'')}</td>
+     <td style="padding:5px 8px;border-bottom:1px solid #e0d8cc;color:#888;font-size:11px">${esc(i.cat||'')}</td>
+     <td style="padding:5px 8px;border-bottom:1px solid #e0d8cc;color:#aaa;font-size:11px">${esc(i.notes||'')}</td></tr>`
   ).join('');
-  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"/>
-  <title>${esc(r.name)}</title>
-  <style>
-    *{margin:0;padding:0;box-sizing:border-box}
-    body{font-family:'Georgia',serif;color:#1a1a1a;background:#fff;padding:32px;max-width:800px;margin:auto}
-    h1{font-size:28px;font-weight:400;margin-bottom:4px;letter-spacing:.5px}
-    .meta{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#888;margin-bottom:20px;display:flex;gap:12px}
-    h2{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#888;margin:18px 0 8px;border-bottom:1px solid #e0d8cc;padding-bottom:4px}
-    table{width:100%;border-collapse:collapse;font-size:13px}
-    th{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:#aaa;padding:5px 8px;text-align:left;border-bottom:2px solid #e0d8cc;font-weight:400}
-    th:nth-child(2){text-align:right} .notes{font-size:13px;color:#444;line-height:1.7;margin-top:4px}
-    .footer{margin-top:32px;font-size:10px;color:#ccc;text-align:right;letter-spacing:1px}
-    @media print{body{padding:16px}}
-  </style></head><body>
+  return `<section class="card">
   <h1>${esc(r.name)}</h1>
   <div class="meta">
     <span>${esc(r.category) || 'Recipe'}</span>
@@ -3444,12 +3436,37 @@ function printRecipeCard() {
   <h2>Ingredients</h2>
   <table><thead><tr><th>Ingredient</th><th style="text-align:right">Qty</th><th>Unit</th><th>Category</th><th>Notes</th></tr></thead>
   <tbody>${ingRows}</tbody></table>
-  ${r.photo?`<div style="margin-bottom:16px"><img src="${esc(r.photo)}" style="max-width:100%;max-height:260px;object-fit:cover;border-radius:4px"/></div>`:''}
+  ${r.photo?`<div style="margin:12px 0"><img src="${esc(r.photo)}" style="max-width:100%;max-height:260px;object-fit:cover;border-radius:4px"/></div>`:''}
   ${r.processNotes ? `<h2>Process</h2><div class="notes">${esc(r.processNotes).replace(/\n/g,'<br/>')}</div>` : ''}
   ${r.technicalNotes ? `<h2>Technical Notes</h2><div class="notes">${esc(r.technicalNotes).replace(/\n/g,'<br/>')}</div>` : ''}
   ${r.flavorNotes ? `<h2>Flavor Notes</h2><div class="notes">${esc(r.flavorNotes).replace(/\n/g,'<br/>')}</div>` : ''}
   <div class="footer">Recipe Multiplicator · ${new Date().toLocaleDateString()}</div>
-  </body></html>`;
+  </section>`;
+}
+
+function printRecipeCard() {
+  // Respects the Export scope: Selected = checked recipes, Current = open recipe, All = everything.
+  let list = getExportScope();
+  if ((!list || !list.length) && currentRecipe) list = [currentRecipe];
+  if (!list || !list.length) { toast('Selecciona al menos una receta para imprimir', 'error'); return; }
+  const cards = list.map(recipeCardHTML).join('');
+  const title = list.length === 1 ? esc(list[0].name) : `${list.length} recetas`;
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"/>
+  <title>${title}</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:'Georgia',serif;color:#1a1a1a;background:#fff}
+    .card{padding:32px;max-width:800px;margin:0 auto}
+    .card + .card{page-break-before:always}
+    h1{font-size:28px;font-weight:400;margin-bottom:4px;letter-spacing:.5px}
+    .meta{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#888;margin-bottom:20px;display:flex;gap:12px;flex-wrap:wrap}
+    h2{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#888;margin:18px 0 8px;border-bottom:1px solid #e0d8cc;padding-bottom:4px}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:#aaa;padding:5px 8px;text-align:left;border-bottom:2px solid #e0d8cc;font-weight:400}
+    th:nth-child(2){text-align:right} .notes{font-size:13px;color:#444;line-height:1.7;margin-top:4px}
+    .footer{margin-top:32px;font-size:10px;color:#ccc;text-align:right;letter-spacing:1px}
+    @media print{.card{padding:16px}}
+  </style></head><body>${cards}</body></html>`;
   const win = window.open('', '_blank');
   win.document.write(html);
   win.document.close();
