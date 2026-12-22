@@ -1886,7 +1886,7 @@ async function init() {
   loadInvLive();
   try{
     var _vt=document.createElement('div');
-    _vt.textContent='v1.25 \u00b7 2026-12-22';
+    _vt.textContent='v1.26 \u00b7 2026-12-22';
     _vt.style.cssText='position:fixed;bottom:3px;left:7px;font:8px/1 "DM Mono",monospace;color:var(--ink4,#7a6a4a);opacity:.4;z-index:3;pointer-events:none;letter-spacing:.5px';
     document.body.appendChild(_vt);
   }catch(e){}
@@ -3373,12 +3373,32 @@ function printRecipeCard() {
   let list = getExportScope();
   if ((!list || !list.length) && currentRecipe) list = [currentRecipe];
   if (!list || !list.length) { toast('Selecciona al menos una receta para imprimir', 'error'); return; }
+  // iOS home-screen (standalone) web apps block printing entirely — guide the user to Safari.
+  if (navigator.standalone === true) { showPrintSafariNotice(); return; }
   const area = document.getElementById('print-area') || (() => { const d = document.createElement('div'); d.id = 'print-area'; document.body.appendChild(d); return d; })();
   area.innerHTML = list.map(recipeCardHTML).join('');
   const cleanup = () => { area.innerHTML = ''; window.removeEventListener('afterprint', cleanup); };
   window.addEventListener('afterprint', cleanup);
   // Print the app window with a print-only stylesheet — reliable in iOS standalone PWAs, stays in the app.
   setTimeout(() => { try { window.focus(); } catch(e) {} window.print(); }, 60);
+}
+
+function showPrintSafariNotice() {
+  var ov = document.getElementById('print-safari-notice');
+  if (ov) ov.remove();
+  ov = document.createElement('div');
+  ov.id = 'print-safari-notice';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:24px';
+  ov.innerHTML =
+    '<div style="max-width:340px;background:#1a140b;border:1px solid rgba(200,169,110,.3);border-radius:12px;padding:20px;color:#f0e8d8;font-family:\'Outfit\',sans-serif">' +
+      '<div style="font-size:14px;font-weight:600;color:#C8A96E;margin-bottom:8px">Imprimir desde Safari</div>' +
+      '<div style="font-size:13px;line-height:1.6;color:rgba(240,232,216,.75);margin-bottom:16px">iOS no permite imprimir desde un app guardado en la pantalla de inicio. Abre esta receta en <b>Safari</b> y usa Print / PDF ahi. Tu selecci\u00f3n se mantiene.</div>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end">' +
+        '<button onclick="var n=document.getElementById(\'print-safari-notice\');if(n)n.remove()" style="background:none;border:1px solid rgba(240,232,216,.18);color:rgba(240,232,216,.8);padding:8px 14px;border-radius:8px;font-size:12px;cursor:pointer">Cerrar</button>' +
+        '<button onclick="window.open(location.href,\'_blank\');var n=document.getElementById(\'print-safari-notice\');if(n)n.remove()" style="background:#C8A96E;border:none;color:#1a140b;padding:8px 14px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer">Abrir en Safari</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(ov);
 }
 
 //
