@@ -871,7 +871,6 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink)}
       <div style="display:flex;border-bottom:1px solid var(--border);padding:0 22px;flex-shrink:0">
         <button class="tab-btn active" id="ie-tab-import" onclick="ieTab('import')">Import</button>
         <button class="tab-btn" id="ie-tab-export" onclick="ieTab('export')">Export</button>
-        <button class="tab-btn" id="ie-tab-sheets" onclick="ieTab('sheets')">⚙ Sheets</button>
       </div>
 
       <!-- Modal body -->
@@ -1043,50 +1042,6 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink)}
           </div>
         </div>
 
-        <!-- ── SHEETS SETTINGS PANEL ── -->
-        <div id="ie-sheets-panel" style="display:none">
-          <div style="background:var(--bg3);border:0.5px solid var(--border2);border-radius:var(--radius);padding:16px;margin-bottom:14px">
-            <div style="font-size:9px;letter-spacing:2.5px;text-transform:uppercase;color:var(--gold);margin-bottom:12px">Google Sheets Connection</div>
-            <p style="font-size:11px;color:var(--ink3);line-height:1.65;margin-bottom:14px">Connect a Google Sheet as your permanent recipe database. Every save writes to the sheet — recipes persist across sessions on any device.</p>
-
-            <div style="margin-bottom:10px">
-              <label style="font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--ink3);display:block;margin-bottom:5px">Google Sheets API Key</label>
-              <input type="text" id="gs-api-key-input" placeholder="AIza…" autocomplete="off"
-                style="width:100%;background:var(--bg2);border:0.5px solid var(--border);color:var(--ink);padding:9px 12px;font-family:'Outfit',sans-serif;font-size:13px;border-radius:var(--radius);outline:none"
-                onfocus="this.style.borderColor='var(--gold)'" onblur="this.style.borderColor='var(--border)'"/>
-              <div style="font-size:10px;color:var(--ink3);margin-top:4px">Get from <a href="https://console.cloud.google.com/apis/credentials" target="_blank" style="color:var(--gold)">Google Cloud Console</a> → Enable Sheets API → Create API Key. Make sheet <strong style="color:var(--ink2)">Anyone with link can edit</strong>.</div>
-            </div>
-
-            <div style="margin-bottom:10px">
-              <label style="font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--ink3);display:block;margin-bottom:5px">Spreadsheet ID</label>
-              <input type="text" id="gs-sheet-id-input" placeholder="1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgVE2upms"
-                style="width:100%;background:var(--bg2);border:0.5px solid var(--border);color:var(--ink);padding:9px 12px;font-family:'Outfit',sans-serif;font-size:13px;border-radius:var(--radius);outline:none"
-                onfocus="this.style.borderColor='var(--gold)'" onblur="this.style.borderColor='var(--border)'"/>
-              <div style="font-size:10px;color:var(--ink3);margin-top:4px">From your sheet URL: docs.google.com/spreadsheets/d/<strong style="color:var(--ink2)">SPREADSHEET_ID</strong>/edit</div>
-            </div>
-
-            <div style="margin-bottom:14px">
-              <label style="font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--ink3);display:block;margin-bottom:5px">Tab Name</label>
-              <input type="text" id="gs-tab-input" placeholder="Recipes" value="Recipes"
-                style="width:200px;background:var(--bg2);border:0.5px solid var(--border);color:var(--ink);padding:9px 12px;font-family:'Outfit',sans-serif;font-size:13px;border-radius:var(--radius);outline:none"
-                onfocus="this.style.borderColor='var(--gold)'" onblur="this.style.borderColor='var(--border)'"/>
-            </div>
-
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button class="btn btn-gold" onclick="applySheetSettings()">Save & Connect</button>
-              <button class="btn btn-outline btn-sm" onclick="testSheetConn()">Test connection</button>
-              <button class="btn btn-ghost btn-sm" onclick="gsSyncAll().then(()=>toast('Sync complete','success'))">Sync all now</button>
-            </div>
-            <div id="gs-settings-msg" style="margin-top:10px"></div>
-          </div>
-
-          <div style="background:var(--bg3);border:0.5px solid var(--border);border-radius:var(--radius);padding:12px">
-            <div style="font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--ink3);margin-bottom:8px">Sheet columns</div>
-            <div style="font-size:11px;color:var(--ink3);font-family:'DM Mono',monospace;line-height:1.9">
-              A — ID &nbsp;·&nbsp; B — UpdatedAt &nbsp;·&nbsp; C — RecipeJSON (full recipe data)
-            </div>
-          </div>
-        </div>
 
       </div>
     </div>
@@ -1876,7 +1831,6 @@ function updateStorageStatus(state) {
 const gsReady = false;
 function loadGsConfig() {}
 function saveGsConfig() {}
-function gsSyncAll() { lsSave(allRecipes); return Promise.resolve(true); }
 function gsMarkDeleted() {}
 function openSheetsSetup() { openImportExport('sheets'); }
 function openDB() { return Promise.resolve(); }
@@ -1915,7 +1869,7 @@ async function init() {
   loadInvLive();
   try{
     var _vt=document.createElement('div');
-    _vt.textContent='v1.22 \u00b7 2026-12-22';
+    _vt.textContent='v1.23 \u00b7 2026-12-22';
     _vt.style.cssText='position:fixed;bottom:3px;left:7px;font:8px/1 "DM Mono",monospace;color:var(--ink4,#7a6a4a);opacity:.4;z-index:3;pointer-events:none;letter-spacing:.5px';
     document.body.appendChild(_vt);
   }catch(e){}
@@ -1930,6 +1884,7 @@ async function init() {
   // Option A: auto-sync on reconnect + pending badge
   window.addEventListener('online', function(){ setSyncStatus('saving'); flushPending(); });
   window.addEventListener('offline', function(){ setSyncStatus('offline'); });
+  ['rm_gs_apikey','rm_gs_sheetid','rm_gs_tab'].forEach(k => { try { localStorage.removeItem(k); } catch(e) {} }); // dead Sheets-tab config cleanup
   updatePendingBadge();
   if (navigator.onLine !== false) flushPending();
 }
@@ -2678,61 +2633,13 @@ function openSheetsSetup() {
 }
 
 function ieTab(name) {
-  ['import','export','sheets'].forEach(t => {
+  ['import','export'].forEach(t => {
     const btn = document.getElementById('ie-tab-'+t);
     const panel = document.getElementById('ie-'+t+'-panel');
     if (btn) btn.classList.toggle('active', t === name);
     if (panel) panel.style.display = t === name ? 'block' : 'none';
   });
   if (name === 'export') { updateExportPreview(); renderExportChecklist(); }
-  if (name === 'sheets') loadSheetSettingsUI();
-}
-
-function loadSheetSettingsUI() {
-//
-  const k = document.getElementById('gs-api-key-input');
-  const s = document.getElementById('gs-sheet-id-input');
-  const t = document.getElementById('gs-tab-input');
-  if (k) k.value = localStorage.getItem('rm_gs_apikey') || '';
-  if (s) s.value = localStorage.getItem('rm_gs_sheetid') || '';
-  if (t) t.value = localStorage.getItem('rm_gs_tab') || 'Recipes';
-}
-
-function applySheetSettings() {
-  const apiKey = document.getElementById('gs-api-key-input').value.trim();
-  const sheetId = document.getElementById('gs-sheet-id-input').value.trim();
-  const tab = document.getElementById('gs-tab-input').value.trim() || 'Recipes';
-  if (!apiKey || !sheetId) { showGsMsg('Enter both API key and Spreadsheet ID.', 'error'); return; }
-  localStorage.setItem('rm_gs_apikey', apiKey);
-  localStorage.setItem('rm_gs_sheetid', sheetId);
-  localStorage.setItem('rm_gs_tab', tab);
-  showGsMsg('Settings saved. Testing connection…', 'info');
-  testSheetConn();
-}
-
-async function testSheetConn() {
-  const apiKey = localStorage.getItem('rm_gs_apikey');
-  const sheetId = localStorage.getItem('rm_gs_sheetid');
-  if (!apiKey || !sheetId) { showGsMsg('Save settings first.', 'error'); return; }
-  showGsMsg('Testing…', 'info');
-  try {
-    const url = `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}?key=${apiKey}&fields=properties.title`;
-    const res = await fetch(url);
-    const data = await res.json();
-    if (data.error) throw new Error(data.error.message);
-    showGsMsg(`✓ Connected to: "${data.properties.title}"`, 'success');
-  } catch(e) {
-    showGsMsg(`Connection failed: ${e.message}`, 'error');
-  }
-}
-
-function showGsMsg(text, type) {
-  const el = document.getElementById('gs-settings-msg');
-  if (!el) return;
-  const colors = { success: '#5DBF99', error: '#E07060', info: 'var(--gold)' };
-  const bgs = { success: 'var(--green-bg)', error: 'var(--red-bg)', info: 'var(--gold4)' };
-  const borders = { success: 'var(--green-border)', error: 'var(--red-border)', info: 'var(--border2)' };
-  el.innerHTML = `<div style="font-size:11px;padding:8px 12px;border-radius:var(--radius);background:${bgs[type]};border:0.5px solid ${borders[type]};color:${colors[type]}">${text}</div>`;
 }
 
 //
