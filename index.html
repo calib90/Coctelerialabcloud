@@ -724,6 +724,22 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink)}
 @keyframes teaSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 
 /* ── PRINT STYLES (for PDF export) ────────────────────────────────────────── */
+#print-area{display:none}
+@media print{
+  body > *:not(#print-area){display:none !important}
+  html,body{background:#fff !important}
+  #print-area{display:block !important;position:static;background:#fff;color:#1a1a1a;font-family:'Georgia','Times New Roman',serif}
+  #print-area .card{padding:24px 20px;max-width:800px;margin:0 auto}
+  #print-area .card + .card{page-break-before:always}
+  #print-area h1{font-size:26px;font-weight:400;margin:0 0 4px;letter-spacing:.5px;color:#1a1a1a}
+  #print-area .meta{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#888;margin-bottom:18px;display:flex;gap:12px;flex-wrap:wrap}
+  #print-area h2{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#888;margin:16px 0 8px;border-bottom:1px solid #e0d8cc;padding-bottom:4px}
+  #print-area table{width:100%;border-collapse:collapse;font-size:13px}
+  #print-area th{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:#aaa;padding:5px 8px;text-align:left;border-bottom:2px solid #e0d8cc;font-weight:400}
+  #print-area th:nth-child(2){text-align:right}
+  #print-area .notes{font-size:13px;color:#444;line-height:1.7;margin-top:4px}
+  #print-area .footer{margin-top:28px;font-size:10px;color:#ccc;text-align:right;letter-spacing:1px}
+}
 
 /* ── TEA LAB LIQUID GLASS OVERRIDES ─────────────────────────────────────────
    The Tea Lab renders via React with inline styles. These CSS rules use
@@ -1869,7 +1885,7 @@ async function init() {
   loadInvLive();
   try{
     var _vt=document.createElement('div');
-    _vt.textContent='v1.23 \u00b7 2026-12-22';
+    _vt.textContent='v1.24 \u00b7 2026-12-22';
     _vt.style.cssText='position:fixed;bottom:3px;left:7px;font:8px/1 "DM Mono",monospace;color:var(--ink4,#7a6a4a);opacity:.4;z-index:3;pointer-events:none;letter-spacing:.5px';
     document.body.appendChild(_vt);
   }catch(e){}
@@ -3356,48 +3372,12 @@ function printRecipeCard() {
   let list = getExportScope();
   if ((!list || !list.length) && currentRecipe) list = [currentRecipe];
   if (!list || !list.length) { toast('Selecciona al menos una receta para imprimir', 'error'); return; }
-  const cards = list.map(recipeCardHTML).join('');
-  const title = list.length === 1 ? esc(list[0].name) : `${list.length} recetas`;
-  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"/>
-  <title>${title}</title>
-  <style>
-    *{margin:0;padding:0;box-sizing:border-box}
-    body{font-family:'Georgia',serif;color:#1a1a1a;background:#fff}
-    .card{padding:32px;max-width:800px;margin:0 auto}
-    .card + .card{page-break-before:always}
-    h1{font-size:28px;font-weight:400;margin-bottom:4px;letter-spacing:.5px}
-    .meta{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#888;margin-bottom:20px;display:flex;gap:12px;flex-wrap:wrap}
-    h2{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#888;margin:18px 0 8px;border-bottom:1px solid #e0d8cc;padding-bottom:4px}
-    table{width:100%;border-collapse:collapse;font-size:13px}
-    th{font-size:9px;letter-spacing:2px;text-transform:uppercase;color:#aaa;padding:5px 8px;text-align:left;border-bottom:2px solid #e0d8cc;font-weight:400}
-    th:nth-child(2){text-align:right} .notes{font-size:13px;color:#444;line-height:1.7;margin-top:4px}
-    .footer{margin-top:32px;font-size:10px;color:#ccc;text-align:right;letter-spacing:1px}
-    @media print{.card{padding:16px}}
-  </style></head><body>${cards}</body></html>`;
-  printViaIframe(html);
-}
-
-// Print inside the app via a hidden iframe. window.open breaks in a home-screen
-// (standalone) PWA on iOS — it leaves the app with no way back. The iframe keeps
-// the print dialog over the app, so dismissing it returns you right where you were.
-function printViaIframe(html) {
-  const old = document.getElementById('print-frame');
-  if (old) old.remove();
-  const ifr = document.createElement('iframe');
-  ifr.id = 'print-frame';
-  ifr.setAttribute('aria-hidden', 'true');
-  ifr.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px;height:1000px;border:0';
-  document.body.appendChild(ifr);
-  const d = ifr.contentWindow.document;
-  d.open(); d.write(html); d.close();
-  let done = false;
-  const go = () => {
-    if (done) return; done = true;
-    try { ifr.contentWindow.focus(); ifr.contentWindow.print(); } catch(e) { console.warn('print failed', e); }
-    setTimeout(() => { try { ifr.remove(); } catch(e) {} }, 3000);
-  };
-  ifr.onload = go;
-  setTimeout(go, 700); // fallback if onload doesn't fire after document.write
+  const area = document.getElementById('print-area') || (() => { const d = document.createElement('div'); d.id = 'print-area'; document.body.appendChild(d); return d; })();
+  area.innerHTML = list.map(recipeCardHTML).join('');
+  const cleanup = () => { area.innerHTML = ''; window.removeEventListener('afterprint', cleanup); };
+  window.addEventListener('afterprint', cleanup);
+  // Print the app window with a print-only stylesheet — reliable in iOS standalone PWAs, stays in the app.
+  setTimeout(() => { try { window.focus(); } catch(e) {} window.print(); }, 60);
 }
 
 //
