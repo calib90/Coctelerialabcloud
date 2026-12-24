@@ -1834,7 +1834,7 @@ async function init() {
   loadInvLive();
   try{
     var _vt=document.createElement('div');
-    _vt.textContent='v1.32 \u00b7 2026-12-24';
+    _vt.textContent='v1.33 \u00b7 2026-12-24';
     _vt.style.cssText='position:fixed;bottom:3px;left:7px;font:8px/1 "DM Mono",monospace;color:var(--ink4,#7a6a4a);opacity:.4;z-index:3;pointer-events:none;letter-spacing:.5px';
     document.body.appendChild(_vt);
   }catch(e){}
@@ -3009,20 +3009,33 @@ function sharePrintPDF(area) {
   toast('Generando PDF\u2026');
   ensurePdfLibs().then(function(){
     area.classList.add('capturing');
-    return html2canvas(area, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false });
-  }).then(function(canvas){
+    var cards = Array.prototype.slice.call(area.querySelectorAll('.card'));
+    if (!cards.length) cards = [area];
+    var canvases = [];
+    return cards.reduce(function(p, el){
+      return p.then(function(){
+        return html2canvas(el, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false }).then(function(c){ canvases.push(c); });
+      });
+    }, Promise.resolve()).then(function(){ return canvases; });
+  }).then(function(canvases){
     area.classList.remove('capturing');
     var jsPDF = window.jspdf.jsPDF;
     var pdf = new jsPDF('p','pt','a4');
     var pw = pdf.internal.pageSize.getWidth();
     var ph = pdf.internal.pageSize.getHeight();
-    var imgW = pw;
-    var imgH = canvas.height * pw / canvas.width;
-    var img = canvas.toDataURL('image/jpeg', 0.92);
-    var pos = 0, left = imgH;
-    pdf.addImage(img, 'JPEG', 0, pos, imgW, imgH);
-    left -= ph;
-    while (left > 0) { pos -= ph; pdf.addPage(); pdf.addImage(img, 'JPEG', 0, pos, imgW, imgH); left -= ph; }
+    var margin = 24;
+    var usableW = pw - margin * 2;
+    var y = margin;
+    for (var i = 0; i < canvases.length; i++) {
+      var c = canvases[i];
+      var w = usableW;
+      var h = c.height * w / c.width;
+      if (h > ph - margin * 2) { var sc = (ph - margin * 2) / h; h = h * sc; w = w * sc; }
+      if (y + h > ph - margin && y > margin) { pdf.addPage(); y = margin; }
+      var x = margin + (usableW - w) / 2;
+      pdf.addImage(c.toDataURL('image/jpeg', 0.92), 'JPEG', x, y, w, h);
+      y += h + 18;
+    }
     var blob = pdf.output('blob');
     var file = new File([blob], 'receta.pdf', { type: 'application/pdf' });
     area.innerHTML = '';
