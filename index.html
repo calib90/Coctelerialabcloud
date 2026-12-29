@@ -1836,7 +1836,7 @@ async function init() {
   loadInvLive();
   try{
     var _vt=document.createElement('div');
-    _vt.textContent='v1.38 \u00b7 2026-12-29';
+    _vt.textContent='v1.40 \u00b7 2026-12-29';
     _vt.style.cssText='position:fixed;bottom:3px;left:7px;font:8px/1 "DM Mono",monospace;color:var(--ink4,#7a6a4a);opacity:.4;z-index:3;pointer-events:none;letter-spacing:.5px';
     document.body.appendChild(_vt);
   }catch(e){}
@@ -1987,6 +1987,7 @@ function renderEditor() {
   renderDriverSelect();
   renderIngredients();
   renderBatchPicks();
+  onDriverChange(false);
   switchTab('ingredients', document.querySelector('.tab-btn.active') || document.querySelector('.tab-btn'));
 }
 
@@ -2033,7 +2034,6 @@ function renderDriverSelect() {
   const sel = document.getElementById('driver-select');
   sel.innerHTML = '<option value="">— select ingredient —</option>' +
     (r.ingredients || []).map(i => `<option value="${i.id}" ${r.referenceIngId === i.id ? 'selected' : ''}>${esc(i.name)} (${i.qty} ${i.unit})</option>`).join('');
-  onDriverChange(false);
 }
 
 function onDriverChange(resetInput = true) {
@@ -2303,7 +2303,7 @@ function renderIngredients() {
       <td><div class="ing-cell" style="justify-content:flex-end">
         <input class="ing-num-input" type="number" value="${ing.qty}" min="0" step="any"
           onchange="updateIng(${idx},'qty',parseFloat(this.value)||0);onDriverChange(false)"
-          oninput="updateIng(${idx},'qty',parseFloat(this.value)||0);onDriverChange(false)"/>
+          oninput="updateIng(${idx},'qty',parseFloat(this.value)||0)"/>
       </div></td>
       <td><div class="ing-cell">
         <input class="ing-unit-input" value="${esc(ing.unit)}" placeholder="unit"
@@ -2358,6 +2358,7 @@ function addIngredient() {
   renderIngredients();
   renderDriverSelect();
   renderBatchPicks();
+  onDriverChange(false);
   debounceSave();
 }
 
@@ -2368,6 +2369,7 @@ function removeIngredient(idx) {
   renderIngredients();
   renderDriverSelect();
   renderBatchPicks();
+  onDriverChange(false);
   debounceSave();
 }
 
@@ -3253,7 +3255,7 @@ function renderMobIngredients() {
         <input type="number" value="${ing.qty}" min="0" step="any"
           style="background:var(--bg3);border:0.5px solid var(--border);color:var(--ink);font-family:'DM Mono',monospace;font-size:13px;padding:5px 8px;border-radius:var(--radius);outline:none;width:70px;text-align:right"
           onchange="updateIng(${idx},'qty',parseFloat(this.value)||0);onDriverChange(false)"
-          oninput="updateIng(${idx},'qty',parseFloat(this.value)||0);onDriverChange(false)" />
+          oninput="updateIng(${idx},'qty',parseFloat(this.value)||0)" />
         <input type="text" value="${esc(ing.unit)}"
           style="background:var(--bg3);border:0.5px solid var(--border);color:var(--ink3);font-family:'DM Mono',monospace;font-size:12px;padding:5px 8px;border-radius:var(--radius);outline:none;width:44px"
           onchange="updateIng(${idx},'unit',this.value)" />
