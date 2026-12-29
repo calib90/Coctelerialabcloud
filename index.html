@@ -858,6 +858,7 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink)}
       <span class="sb-sort-label">Sort</span>
       <select onchange="setSortMode(this.value)">
         <option value="edited">Last edited</option>
+        <option value="created">Date added</option>
         <option value="name">Name A–Z</option>
         <option value="cat">Category</option>
       </select>
@@ -1836,7 +1837,7 @@ async function init() {
   loadInvLive();
   try{
     var _vt=document.createElement('div');
-    _vt.textContent='v1.41 \u00b7 2026-12-29';
+    _vt.textContent='v1.42 \u00b7 2026-12-29';
     _vt.style.cssText='position:fixed;bottom:3px;left:7px;font:8px/1 "DM Mono",monospace;color:var(--ink4,#7a6a4a);opacity:.4;z-index:3;pointer-events:none;letter-spacing:.5px';
     document.body.appendChild(_vt);
   }catch(e){}
@@ -1903,6 +1904,7 @@ function renderSidebar() {
   if (catFilter !== 'all') list = list.filter(r => r.category === catFilter);
   if (searchQ) list = list.filter(r => (r.name + r.tags + r.description).toLowerCase().includes(searchQ));
   if (sortMode === 'edited') list.sort((a,b) => b.updatedAt - a.updatedAt);
+  else if (sortMode === 'created') list.sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
   else if (sortMode === 'name') list.sort((a,b) => a.name.localeCompare(b.name));
   else if (sortMode === 'cat') list.sort((a,b) => a.category.localeCompare(b.category));
 
