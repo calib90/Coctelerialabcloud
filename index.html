@@ -610,11 +610,11 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink)}
   #cloud-sync-status{width:30px;height:30px;padding:0!important;font-size:0!important;display:flex;align-items:center;justify-content:center}
   #cloud-sync-status::before{content:'';width:17px;height:17px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19 18H6a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.5A3.5 3.5 0 0 1 19 18z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19 18H6a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.5A3.5 3.5 0 0 1 19 18z'/%3E%3C/svg%3E") center/contain no-repeat}
   .lab-tabs{padding-right:34px}
-  .main-header{padding:12px 14px 10px}
+  .main-header{padding:12px 14px 10px;flex-direction:column;align-items:stretch;gap:8px}
   .recipe-title-input{font-size:19px}
   .recipe-subtitle{font-size:9px;gap:6px;flex-wrap:wrap}
   .header-actions .btn span{display:none}
-  .header-actions{gap:4px}
+  .header-actions{gap:4px;justify-content:flex-end}
   .formula-strip{display:none}
   .scale-bar{flex-direction:column;align-items:stretch;gap:10px;padding:12px 14px}
   .scale-driver-wrap{flex-wrap:wrap;gap:6px}
@@ -1050,6 +1050,13 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink)}
         </div>
       </div>
 
+      <!-- Recipe nav -->
+      <div id="recipe-nav" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 16px;border-bottom:1px solid rgba(200,169,110,0.10)">
+        <button class="btn btn-ghost btn-sm" id="nav-prev" onclick="gotoAdjacentRecipe(-1)" title="Receta anterior (←)" style="min-width:96px">‹ Anterior</button>
+        <span id="nav-pos" style="font-size:11px;letter-spacing:1px;color:var(--ink3);white-space:nowrap"></span>
+        <button class="btn btn-ghost btn-sm" id="nav-next" onclick="gotoAdjacentRecipe(1)" title="Receta siguiente (→)" style="min-width:96px">Siguiente ›</button>
+      </div>
+
       <!-- Formula strip -->
       <div class="formula-strip" id="formula-strip">
         <span>scale = </span>
@@ -1142,6 +1149,11 @@ html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--ink)}
                 <button class="add-btn" onclick="addIngredient()" title="Add ingredient (Enter)">+</button>
               </div>
             </div>
+          </div>
+          <div id="recipe-nav-bottom" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid rgba(200,169,110,0.12)">
+            <button class="btn btn-ghost btn-sm" id="nav-prev-b" onclick="gotoAdjacentRecipe(-1)" title="Receta anterior" style="min-width:96px">‹ Anterior</button>
+            <span id="nav-pos-b" style="font-size:11px;letter-spacing:1px;color:var(--ink3);white-space:nowrap"></span>
+            <button class="btn btn-ghost btn-sm" id="nav-next-b" onclick="gotoAdjacentRecipe(1)" title="Receta siguiente" style="min-width:96px">Siguiente ›</button>
           </div>
         </div>
 
@@ -1837,7 +1849,7 @@ async function init() {
   loadInvLive();
   try{
     var _vt=document.createElement('div');
-    _vt.textContent='v1.42 \u00b7 2026-12-29';
+    _vt.textContent='v1.48 \u00b7 2026-12-30';
     _vt.style.cssText='position:fixed;bottom:3px;left:7px;font:8px/1 "DM Mono",monospace;color:var(--ink4,#7a6a4a);opacity:.4;z-index:3;pointer-events:none;letter-spacing:.5px';
     document.body.appendChild(_vt);
   }catch(e){}
@@ -1899,7 +1911,7 @@ async function seedExamples() {
   lsSave(allRecipes);
 }
 
-function renderSidebar() {
+function getVisibleRecipes() {
   let list = [...allRecipes];
   if (catFilter !== 'all') list = list.filter(r => r.category === catFilter);
   if (searchQ) list = list.filter(r => (r.name + r.tags + r.description).toLowerCase().includes(searchQ));
@@ -1907,6 +1919,11 @@ function renderSidebar() {
   else if (sortMode === 'created') list.sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
   else if (sortMode === 'name') list.sort((a,b) => a.name.localeCompare(b.name));
   else if (sortMode === 'cat') list.sort((a,b) => a.category.localeCompare(b.category));
+  return list;
+}
+function renderSidebar() {
+  let list = getVisibleRecipes();
+  updateNavButtons();
 
   const el = document.getElementById('recipe-list');
   if (!list.length) {
@@ -1954,6 +1971,7 @@ function setSortMode(val) { sortMode = val; renderSidebar(); }
 async function loadRecipe(id) {
   const r = allRecipes.find(x => x.id === id);
   if (!r) return;
+  flushPendingSave();
   currentRecipe = r;
   if (r.opened === false) { r.opened = true; persist(r); }
   scaleFactor = 1;
@@ -1965,8 +1983,82 @@ async function loadRecipe(id) {
   trackEvent('recipe_view', r.name || 'Untitled');
 }
 
+function flushPendingSave(){ if(saveTimer){ clearTimeout(saveTimer); saveTimer=null; if(currentRecipe){ try{ saveCurrentRecipe(); }catch(e){} } } }
+var navList=null, navSig="";
+function navSignature(){ return sortMode+"|"+catFilter+"|"+searchQ+"|"+allRecipes.length; }
+function ensureNavList(){
+  var sig=navSignature();
+  if(navList===null || sig!==navSig){ navList=getVisibleRecipes(); navSig=sig; }
+  if(currentRecipe && navList.findIndex(function(r){return r.id===currentRecipe.id;})<0){ navList=getVisibleRecipes(); navSig=sig; }
+  return navList;
+}
+function updateNavButtons(){
+  var prevs=[document.getElementById("nav-prev"),document.getElementById("nav-prev-b")];
+  var nexts=[document.getElementById("nav-next"),document.getElementById("nav-next-b")];
+  var poss=[document.getElementById("nav-pos"),document.getElementById("nav-pos-b")];
+  function setd(arr,d){ arr.forEach(function(b){ if(b){ b.disabled=d; b.style.opacity=d?".3":""; } }); }
+  if(!currentRecipe){ setd(prevs,true); setd(nexts,true); poss.forEach(function(p){if(p)p.textContent="";}); return; }
+  var list=ensureNavList();
+  var idx=list.findIndex(function(r){return r.id===currentRecipe.id;});
+  var atStart=(idx<=0), atEnd=(idx<0||idx>=list.length-1);
+  setd(prevs,atStart); setd(nexts,atEnd);
+  var txt=(idx>=0?(idx+1)+" / "+list.length:"");
+  poss.forEach(function(p){ if(p) p.textContent=txt; });
+}
+function _scrollToRecipeTop(){
+  function go(){
+    try{
+      window.scrollTo(0,0);
+      if(document.scrollingElement) document.scrollingElement.scrollTop=0;
+      if(document.body) document.body.scrollTop=0;
+      var node=document.getElementById("recipe-editor");
+      while(node && node!==document.body){ if(node.scrollTop>0) node.scrollTop=0; node=node.parentElement; }
+      var mn=document.querySelector(".main"); if(mn) mn.scrollTop=0;
+      var sb=document.querySelector(".recipe-shell"); if(sb) sb.scrollTop=0;
+    }catch(e){}
+  }
+  go();
+  if(window.requestAnimationFrame) requestAnimationFrame(go);
+  setTimeout(go,80);
+}
+function gotoAdjacentRecipe(dir){
+  if(!currentRecipe) return;
+  var list=ensureNavList();
+  var idx=list.findIndex(function(r){return r.id===currentRecipe.id;});
+  if(idx<0) return;
+  var ni=idx+dir;
+  if(ni<0||ni>=list.length) return;
+  loadRecipe(list[ni].id);
+  _scrollToRecipeTop();
+}
+function _recipeNavKey(e){
+  if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight") return;
+  var t=e.target, tag=(t&&t.tagName||"").toLowerCase();
+  if(tag==="input"||tag==="textarea"||tag==="select"||(t&&t.isContentEditable)) return;
+  var nn=document.getElementById("nav-next");
+  if(!nn||nn.offsetParent===null) return;
+  if(!currentRecipe) return;
+  gotoAdjacentRecipe(e.key==="ArrowLeft"?-1:1);
+}
+var _swipeX=null,_swipeY=null;
+function _recipeTouchStart(e){
+  if(!e.touches||e.touches.length!==1){ _swipeX=null; return; }
+  var t=e.target, tag=(t&&t.tagName||"").toLowerCase();
+  if(tag==="input"||tag==="textarea"||tag==="select"||tag==="button"||(t&&t.closest&&t.closest(".tabs,input,textarea,select,button"))){ _swipeX=null; return; }
+  _swipeX=e.touches[0].clientX; _swipeY=e.touches[0].clientY;
+}
+function _recipeTouchEnd(e){
+  if(_swipeX==null) return;
+  var dx=e.changedTouches[0].clientX-_swipeX, dy=e.changedTouches[0].clientY-_swipeY;
+  _swipeX=null;
+  if(Math.abs(dx)<60 || Math.abs(dx)<Math.abs(dy)*1.5) return;
+  if(!currentRecipe) return;
+  gotoAdjacentRecipe(dx<0?1:-1);
+}
 function renderEditor() {
   const r = currentRecipe;
+  if(!window._navWired){ window._navWired=true; document.addEventListener("keydown",_recipeNavKey);
+    var _ed=document.getElementById("recipe-editor"); if(_ed){ _ed.addEventListener("touchstart",_recipeTouchStart,{passive:true}); _ed.addEventListener("touchend",_recipeTouchEnd,{passive:true}); } }
   document.getElementById('empty-state').style.display = 'none';
   const ed = document.getElementById('recipe-editor');
   ed.style.display = 'flex';
